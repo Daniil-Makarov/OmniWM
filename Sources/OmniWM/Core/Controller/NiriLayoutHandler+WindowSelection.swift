@@ -375,14 +375,16 @@ extension NiriLayoutHandler {
                 context: pass.interactionContext,
                 state: &state,
                 animationConfig: nil,
-                fromContainerIndex: fromContainerIndex
+                fromContainerIndex: fromContainerIndex,
+                keepsMostlyVisibleViewport: fromContainerIndex == nil
             )
         } else {
             pass.engine.ensureSelectionVisible(
                 node: selectedNode,
                 context: pass.interactionContext,
                 state: &state,
-                fromContainerIndex: fromContainerIndex
+                fromContainerIndex: fromContainerIndex,
+                keepsMostlyVisibleViewport: fromContainerIndex == nil
             )
         }
         let liveOffsetDelta = state.hasPendingOffsetAnimation
