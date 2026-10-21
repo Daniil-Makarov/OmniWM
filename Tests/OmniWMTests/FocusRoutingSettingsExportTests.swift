@@ -23,7 +23,8 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
             "moveMouseToFocusedWindow": .boolean(false),
             "followsWindowToMonitor": .boolean(false),
             "crossesMonitorAtEdge": .boolean(false),
-            "moveCrossesMonitorAtEdge": .boolean(false)
+            "moveCrossesMonitorAtEdge": .boolean(false),
+            "followsAppActivation": .boolean(true)
         ]))
         XCTAssertEqual(tree["mouseWarp"], .record([
             "margin": .integer(1),
