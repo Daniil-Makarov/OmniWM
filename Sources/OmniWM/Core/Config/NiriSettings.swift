@@ -139,6 +139,19 @@ final class NiriSettings {
         }
     }
 
+    var keepViewportMinVisible = NiriSettings.validatedKeepViewportMinVisible(
+        NiriSettings.defaults.keepViewportMinVisible
+    ) {
+        didSet {
+            let validated = NiriSettings.validatedKeepViewportMinVisible(keepViewportMinVisible)
+            if validated != keepViewportMinVisible {
+                keepViewportMinVisible = validated
+                return
+            }
+            onChange?()
+        }
+    }
+
     var edgeOverscroll: NiriEdgeOverscroll {
         NiriEdgeOverscroll(allowed: allowOverscroll, visibleStripPercent: overscrollVisibleStripPercent)
     }
@@ -189,7 +202,8 @@ final class NiriSettings {
             keepSizesOnDisplayMove: keepSizesOnDisplayMove,
             keepSizesOnSettingsChange: keepSizesOnSettingsChange,
             keepStripEndsOnScreen: keepStripEndsOnScreen,
-            showSharedEdgePreviews: showSharedEdgePreviews
+            showSharedEdgePreviews: showSharedEdgePreviews,
+            keepViewportMinVisible: keepViewportMinVisible
         )
     }
 
@@ -207,6 +221,9 @@ final class NiriSettings {
         shrinkToFit = niri.shrinkToFit ?? baseline.shrinkToFit ?? false
         edgePeekPercent = NiriSettings.validatedEdgePeekPercent(
             niri.edgePeekPercent ?? baseline.edgePeekPercent ?? BuiltInSettingsDefaults.niriEdgePeekPercent
+        )
+        keepViewportMinVisible = NiriSettings.validatedKeepViewportMinVisible(
+            niri.keepViewportMinVisible ?? baseline.keepViewportMinVisible
         )
         resizeStepPercent = niri.resizeStepPercent ?? baseline.resizeStepPercent ?? BuiltInSettingsDefaults
             .niriResizeStepPercent
@@ -296,5 +313,10 @@ final class NiriSettings {
     static func validatedDefaultContainerPrimarySpan(_ width: Double?) -> Double? {
         guard let width else { return nil }
         return min(1.0, max(0.05, width))
+    }
+
+    static func validatedKeepViewportMinVisible(_ fraction: Double?) -> Double {
+        guard let fraction, fraction.isFinite else { return 1.0 }
+        return min(1.0, max(0.0, fraction))
     }
 }

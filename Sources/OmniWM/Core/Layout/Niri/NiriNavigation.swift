@@ -108,7 +108,8 @@ extension NiriLayoutEngine {
         ensureSelectionVisible(
             node: newSelection,
             context: context,
-            state: &state
+            state: &state,
+            keepsMostlyVisibleViewport: true
         )
 
         return newSelection
@@ -203,7 +204,8 @@ extension NiriLayoutEngine {
         animationConfig: SpringConfig? = nil,
         fromContainerIndex: Int? = nil,
         previousActiveContainerPosition: CGFloat? = nil,
-        previousProjectedAnchor: NiriProjectedViewportAnchor? = nil
+        previousProjectedAnchor: NiriProjectedViewportAnchor? = nil,
+        keepsMostlyVisibleViewport: Bool = false
     ) {
         assertSanctionedMutation()
         guard !isLiveColumnMoveActive(in: context.workspaceId) else { return }
@@ -257,7 +259,8 @@ extension NiriLayoutEngine {
             fromContainerIndex: prevIdx,
             edges: viewportEdgeRules(in: context.workspaceId),
             scale: scale,
-            viewFrame: viewFrame
+            viewFrame: viewFrame,
+            minimumVisibleFraction: keepsMostlyVisibleViewport ? keepViewportMinVisible : 1
         )
     }
 

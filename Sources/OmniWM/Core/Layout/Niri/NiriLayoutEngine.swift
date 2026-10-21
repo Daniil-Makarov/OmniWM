@@ -41,6 +41,8 @@ final class NiriLayoutEngine {
 
     var alwaysCenterSingleColumn: Bool = false
 
+    var keepViewportMinVisible: CGFloat = 1
+
     var singleWindowFit: SingleWindowFit = .fullScreen
 
     var edgeOverscroll: NiriEdgeOverscroll = .disabled
@@ -313,7 +315,8 @@ final class NiriLayoutEngine {
         presetContainerPrimarySpans: [PresetSize]? = nil,
         defaultContainerPrimarySpan: CGFloat?? = nil,
         shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        edgePeekShare: CGFloat?? = nil,
+        keepViewportMinVisible: CGFloat? = nil
     ) {
         assertSanctionedMutation()
         if let shrinkToFit {
@@ -339,6 +342,9 @@ final class NiriLayoutEngine {
         }
         if let singleWindowFit {
             self.singleWindowFit = singleWindowFit
+        }
+        if let keepViewportMinVisible {
+            self.keepViewportMinVisible = keepViewportMinVisible.clamped(to: 0 ... 1)
         }
         // Double optional distinguishes "no config change" from "set Auto/nil".
         if let defaultContainerPrimarySpan {
