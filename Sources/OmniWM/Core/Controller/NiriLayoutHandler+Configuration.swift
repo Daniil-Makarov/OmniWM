@@ -88,7 +88,8 @@ extension NiriLayoutHandler {
         containerPrimarySpanPresets: [Double]? = nil,
         defaultContainerPrimarySpan: Double?? = nil,
         shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        edgePeekShare: CGFloat?? = nil,
+        keepViewportMinVisible: Double? = nil
     ) {
         guard let controller else { return }
         controller.workspaceManager.withEngineMutationScope {
@@ -102,7 +103,8 @@ extension NiriLayoutHandler {
                 presetContainerPrimarySpans: containerPrimarySpanPresets?.map { .proportion($0) },
                 defaultContainerPrimarySpan: defaultContainerPrimarySpan.map { $0.map { CGFloat($0) } },
                 shrinkToFit: shrinkToFit,
-                edgePeekShare: edgePeekShare
+                edgePeekShare: edgePeekShare,
+                keepViewportMinVisible: keepViewportMinVisible.map { CGFloat($0) }
             )
         }
         refreshResolvedMonitorSettings(rebalanceChangedSpans: defaultContainerPrimarySpan != nil)

@@ -135,7 +135,8 @@ extension SettingsExport.Niri {
             keepSizesOnDisplayMove: false,
             keepSizesOnSettingsChange: false,
             keepStripEndsOnScreen: false,
-            showSharedEdgePreviews: false
+            showSharedEdgePreviews: false,
+            keepViewportMinVisible: 1.0
         )
     }
 }
