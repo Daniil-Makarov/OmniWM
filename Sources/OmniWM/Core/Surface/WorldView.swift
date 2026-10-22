@@ -224,7 +224,7 @@ struct WorldView {
                     ParkingEdgeNavigation(
                         workspaceId: workspace.id,
                         target: window.token,
-                        hoverEnabled: controller.focusFollowsMouseEnabled
+                        hoverEnabled: edgeHoverNavigationEnabled
                     )
                 } else {
                     nil
@@ -495,5 +495,9 @@ extension WorldView {
             title: title ?? "",
             column: column
         )
+    }
+
+    var edgeHoverNavigationEnabled: Bool {
+        controller.focusFollowsMouseEnabled && controller.settings.focus.edgeHoverNavigation
     }
 }
