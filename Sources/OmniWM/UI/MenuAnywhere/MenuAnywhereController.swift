@@ -59,7 +59,7 @@ final class MenuAnywhereController: NSObject, NSMenuDelegate {
     init(
         menuLoader: @escaping MenuLoader,
         menuPresenter: @escaping MenuPresenter = { menu, location in
-            menu.popUp(positioning: nil, at: location, in: nil)
+            menu.popUpAsContextMenu(at: location)
         },
         makeMenu: @escaping @MainActor () -> NSMenu = { NSMenu() },
         usesNativeSubmenus: @escaping @MainActor (NSRunningApplication) -> Bool = MenuAnywhereController
@@ -250,3 +250,4 @@ final class MenuAnywhereController: NSObject, NSMenuDelegate {
         return item
     }
 }
+
