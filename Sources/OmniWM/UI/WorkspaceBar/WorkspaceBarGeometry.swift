@@ -11,6 +11,9 @@ struct WorkspaceBarSplitLayout: Equatable {
 struct WorkspaceBarZones: Equatable {
     let notch: ClosedRange<CGFloat>?
     let mode: WorkspaceBarFullWidthNotchMode
+    /// Trailing stretch of the bar that sits under the camera housing: the background is drawn
+    /// there so no wallpaper shows beside the notch, but widgets are kept out of it.
+    var trailingInset: CGFloat = 0
 }
 
 struct WorkspaceBarSplitAvailableWidths: Equatable {
@@ -30,6 +33,9 @@ private struct WorkspaceBarSplitMetrics {
 struct WorkspaceBarGeometry: Equatable {
     static let cornerRadius: CGFloat = 8
     static let notchGap: CGFloat = 8
+    /// How far the Fill Left of Notch bar reaches under the camera housing, so its background meets
+    /// the notch's rounded lower corner instead of leaving a strip of wallpaper beside it.
+    static let fillLeftOfNotchMaxOverlap: CGFloat = 12
     static let minimumSplitSideSpace: CGFloat = 60
     static let minimumIslandWidth: CGFloat = 40
     let effectivePosition: WorkspaceBarPosition
@@ -125,7 +131,11 @@ struct WorkspaceBarGeometry: Equatable {
 
     func zones(frame: CGRect, monitor: Monitor, resolved: ResolvedBarSettings) -> WorkspaceBarZones? {
         if resolved.notchMode == .fillLeftOfNotch {
-            return WorkspaceBarZones(notch: nil, mode: .off)
+            return WorkspaceBarZones(
+                notch: nil,
+                mode: .off,
+                trailingInset: Self.fillLeftOfNotchOverlap(for: monitor, resolved: resolved)
+            )
         }
         guard resolved.fullWidth else { return nil }
         let notch = effectivePosition == .overlappingMenuBar && monitor.hasNotch ? monitor.notchRange : nil
@@ -191,6 +201,18 @@ struct WorkspaceBarGeometry: Equatable {
             retention = CGRect(x: frame.minX, y: monitor.frame.minY, width: frame.width, height: monitor.frame.height)
         }
         return (activation.intersection(monitor.frame), retention.intersection(monitor.frame))
+    }
+
+    /// Width of the Fill Left of Notch bar hidden under a physical notch; zero when there is no
+    /// camera housing to hide it, where the bar keeps its gap before the virtual midpoint, and when
+    /// an explicit fill width keeps the bar short of the notch.
+    static func fillLeftOfNotchOverlap(for monitor: Monitor, resolved: ResolvedBarSettings) -> CGFloat {
+        resolved.fillLeftOfNotchWidth?.points == nil ? notchHousingOverlap(on: monitor) : 0
+    }
+
+    static func notchHousingOverlap(on monitor: Monitor) -> CGFloat {
+        guard monitor.hasNotch, let notch = monitor.notchRange else { return 0 }
+        return min(fillLeftOfNotchMaxOverlap, (notch.upperBound - notch.lowerBound) / 2)
     }
 
     func availableWidth(monitor: Monitor, resolved: ResolvedBarSettings) -> CGFloat {
@@ -355,7 +377,14 @@ extension WorkspaceBarGeometry {
     private func fillLeftOfNotchFrame(for monitor: Monitor, requestedWidth: Double?) -> CGRect {
         let frame = monitor.frame
         let available = Self.automaticFillLeftOfNotchWidth(on: monitor)
-        let width = requestedWidth.map { min(available, max(CGFloat($0), Self.minimumIslandWidth)) } ?? available
+        let width: CGFloat = if let requestedWidth {
+            min(available, max(CGFloat(requestedWidth), Self.minimumIslandWidth))
+        } else if monitor.hasNotch, let notch = monitor.notchRange {
+            // Reach under the camera housing so no wallpaper shows beside the notch's rounded corner.
+            max(0, notch.lowerBound + Self.notchHousingOverlap(on: monitor) - frame.minX)
+        } else {
+            available
+        }
         return CGRect(
             x: frame.minX,
             y: frame.maxY - menuBarHeight,
