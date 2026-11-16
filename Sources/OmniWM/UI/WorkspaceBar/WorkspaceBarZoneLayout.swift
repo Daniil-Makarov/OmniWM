@@ -50,7 +50,7 @@ struct WorkspaceBarZoneLayout: Layout {
         let bar = Bar(
             items: items,
             sides: Sides(items: items, zones: zones),
-            length: length,
+            length: max(0, length - zones.trailingInset),
             spacing: spacing,
             inset: inset
         )
@@ -74,7 +74,7 @@ struct WorkspaceBarZoneLayout: Layout {
         Bar(
             items: items,
             sides: Sides(items: items, zones: zones),
-            length: length,
+            length: max(0, length - zones.trailingInset),
             spacing: spacing,
             inset: inset
         ).room(for: index)

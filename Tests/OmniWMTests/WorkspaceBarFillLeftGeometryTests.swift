@@ -91,11 +91,28 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
         ]
     }
 
+    /// The automatic bar reaches under a physical camera housing and keeps its gap before the
+    /// virtual midpoint of a display without one.
+    private func expectedAutomaticWidth(_ monitor: Monitor) -> CGFloat {
+        guard monitor.hasNotch, let notch = monitor.notchRange else { return expectedLimit(monitor) }
+        return notch.lowerBound + WorkspaceBarGeometry.notchHousingOverlap(on: monitor) - monitor.frame.minX
+    }
+
     func testFillWidthAutomaticKeepsTheNotchAndMidpointLimits() {
         for monitor in fillMonitors {
-            XCTAssertEqual(fillFrame(monitor, width: nil).width, expectedLimit(monitor))
-            XCTAssertEqual(fillFrame(monitor, width: .auto).width, expectedLimit(monitor))
+            XCTAssertEqual(fillFrame(monitor, width: nil).width, expectedAutomaticWidth(monitor))
+            XCTAssertEqual(fillFrame(monitor, width: .auto).width, expectedAutomaticWidth(monitor))
         }
+    }
+
+    func testFillWidthCustomLeavesNoStretchUnderTheHousing() {
+        let monitor = makeMonitor()
+        let resolved = makeResolved(fillLeftOfNotchWidth: .points(Double(expectedLimit(monitor) / 2)))
+        XCTAssertEqual(WorkspaceBarGeometry.fillLeftOfNotchOverlap(for: monitor, resolved: resolved), 0)
+        XCTAssertGreaterThan(
+            WorkspaceBarGeometry.fillLeftOfNotchOverlap(for: monitor, resolved: makeResolved()),
+            0
+        )
     }
 
     func testFillWidthCustomNarrowsTheBarFromTheLeftEdge() {
@@ -152,7 +169,11 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
         let frame = geometry.frame(fittingLength: 900, monitor: monitor, resolved: resolved)
         let zones = try XCTUnwrap(geometry.zones(frame: frame, monitor: monitor, resolved: resolved))
 
-        XCTAssertEqual(zones, WorkspaceBarZones(notch: nil, mode: .off))
+        XCTAssertEqual(zones, WorkspaceBarZones(
+            notch: nil,
+            mode: .off,
+            trailingInset: WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap
+        ))
         let spans = WorkspaceBarZoneLayout.spans(
             of: [.init(lane: .leading, length: 200), .init(lane: .trailing, length: 90)],
             length: frame.width,
@@ -161,7 +182,10 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
             inset: 4
         )
         XCTAssertEqual(spans[0].start, 4)
-        XCTAssertEqual(spans[1].start + spans[1].length, frame.width - 4)
+        XCTAssertEqual(
+            spans[1].start + spans[1].length,
+            frame.width - WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap - 4
+        )
     }
 
     func testFillLeftOfNotchContentGivesWayInsteadOfRunningUnderTheNotch() throws {
@@ -183,12 +207,15 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
             inset: 4
         )
 
-        XCTAssertEqual(frame.maxX, 656 - WorkspaceBarGeometry.notchGap)
+        XCTAssertEqual(frame.maxX, 656 + WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap)
         XCTAssertEqual(spans[0].length, 500)
         XCTAssertEqual(spans[1].length, 120)
         XCTAssertLessThan(spans[2].length, 90)
         for span in spans where span.length > 0 {
-            XCTAssertLessThanOrEqual(span.start + span.length, frame.width - 4)
+            XCTAssertLessThanOrEqual(
+                span.start + span.length,
+                frame.width - WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap - 4
+            )
         }
     }
 
@@ -254,6 +281,46 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
         }
     }
 
+    func testFillLeftOfNotchReachesUnderTheCameraHousingWithoutPlacingWidgetsThere() throws {
+        let monitor = makeMonitor(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+            visibleTop: 1085,
+            notchRange: 771.5 ... 956.5
+        )
+        let resolved = makeResolved(notchMode: .fillLeftOfNotch)
+        let geometry = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
+        let frame = geometry.frame(fittingLength: 200, monitor: monitor, resolved: resolved)
+        let zones = try XCTUnwrap(geometry.zones(frame: frame, monitor: monitor, resolved: resolved))
+
+        XCTAssertGreaterThan(frame.maxX, 771.5)
+        XCTAssertLessThan(frame.maxX, 956.5)
+
+        let spans = WorkspaceBarZoneLayout.spans(
+            of: [.init(lane: .leading, length: 100), .init(lane: .trailing, length: 60)],
+            length: frame.width,
+            zones: zones,
+            spacing: 8,
+            inset: 4
+        )
+        XCTAssertEqual(spans[0].start, 4)
+        XCTAssertEqual(frame.minX + spans[1].start + spans[1].length, 771.5 - 4)
+    }
+
+    func testFillLeftOfNotchOverlapIsCappedByNarrowNotchAndAbsentWithoutOne() {
+        XCTAssertEqual(
+            WorkspaceBarGeometry.notchHousingOverlap(on: makeMonitor(notchRange: 700 ... 710)),
+            5
+        )
+        XCTAssertEqual(
+            WorkspaceBarGeometry.notchHousingOverlap(on: makeMonitor(hasNotch: false, notchRange: nil)),
+            0
+        )
+        XCTAssertEqual(
+            WorkspaceBarGeometry.notchHousingOverlap(on: makeMonitor(hasNotch: true, notchRange: nil)),
+            0
+        )
+    }
+
     func testFillLeftOfNotchFrameWithTranslatedMonitor() throws {
         let monitor = makeMonitor(
             frame: CGRect(x: 100, y: 50, width: 1440, height: 900),
@@ -266,8 +333,8 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
 
         let frame = geometry.frame(fittingLength: 200, monitor: monitor, resolved: resolved)
 
-        let expectedNotchStart = monitor.notchRange?.lowerBound ?? monitor.frame.midX
-        let expectedMaxX = expectedNotchStart - WorkspaceBarGeometry.notchGap
+        let expectedNotchStart = try XCTUnwrap(monitor.notchRange?.lowerBound)
+        let expectedMaxX = expectedNotchStart + WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap
         let expectedWidth = max(0, expectedMaxX - monitor.frame.minX)
 
         XCTAssertEqual(frame.minX, monitor.frame.minX)
@@ -291,8 +358,8 @@ final class WorkspaceBarFillLeftGeometryTests: XCTestCase {
 
         let frame = geometry.frame(fittingLength: 200, monitor: monitor, resolved: resolved)
 
-        let expectedNotchStart = monitor.notchRange?.lowerBound ?? monitor.frame.midX
-        let expectedMaxX = expectedNotchStart - WorkspaceBarGeometry.notchGap
+        let expectedNotchStart = try XCTUnwrap(monitor.notchRange?.lowerBound)
+        let expectedMaxX = expectedNotchStart + WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap
         let expectedWidth = max(0, expectedMaxX - monitor.frame.minX)
 
         XCTAssertEqual(frame.minX, monitor.frame.minX)

@@ -52,7 +52,7 @@ final class ShellSettingsPreviewGeometryTests: XCTestCase {
         let request = request(config, settings: settings, monitor: monitor())
         XCTAssertEqual(request.style.height, 44)
         let image = try await ShellSettingsPreview.render(request)
-        XCTAssertEqual(image.width, 732)
+        XCTAssertEqual(image.width, 740 + Int(WorkspaceBarGeometry.fillLeftOfNotchMaxOverlap))
         XCTAssertEqual(image.height, 44)
     }
 
