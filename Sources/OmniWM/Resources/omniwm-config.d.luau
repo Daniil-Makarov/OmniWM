@@ -153,8 +153,10 @@ export type OmniWMSettings = {
     focus: {
         clickFocusWithoutScrolling: boolean?,
         crossesMonitorAtEdge: boolean?,
+        edgeHoverNavigation: boolean?,
         edgeNavigationEnabled: boolean?,
         edgeNavigationInterval: number?,
+        followsAppActivation: boolean?,
         followsMouse: boolean?,
         followsMouseOnlyFullyVisible: boolean?,
         followsWindowToMonitor: boolean?,
@@ -380,6 +382,7 @@ export type OmniWMSettings = {
         keepSizesOnDisplayMove: boolean?,
         keepSizesOnSettingsChange: boolean?,
         keepStripEndsOnScreen: boolean?,
+        keepViewportMinVisible: number?,
         moveWindowStacksIntoColumn: boolean?,
         overscrollVisibleStripPercent: number?,
         resizeStepPercent: number?,
