@@ -819,6 +819,7 @@ extension CrossDisplayDragTests {
         let drag = try startLiveTwoDisplayDrag(residents: 2)
         let fixture = drag.fixture
         fixture.controller.serviceLifecycleManager.connectAXFrameCallbacks(fixture.controller)
+        fixture.controller.niriLayoutHandler.afterSizeSettles = { $0() }
         addTeardownBlock { @MainActor in fixture.controller.columnModeToast.destroy() }
         fixture.handler.liveDragClock = { 1_000 }
         try dragOnto(drag.residents[0], .right, drag)

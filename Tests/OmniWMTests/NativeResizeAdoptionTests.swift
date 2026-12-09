@@ -890,6 +890,7 @@ final class NativeResizeAdoptionTests: NiriInteractionTestCase {
     func testAnAppThatWillNotGrowAsFarAsAskedLeavesTheColumnAtTheAskedWidth() throws {
         let fixture = try makeFixture(.niri, pid: 834_020)
         fixture.controller.serviceLifecycleManager.connectAXFrameCallbacks(fixture.controller)
+        fixture.controller.niriLayoutHandler.afterSizeSettles = { $0() }
         let blocker = blockRefreshes(fixture)
         defer { unblockRefreshes(fixture, blocker: blocker) }
         let drag = try beginEdgeDrag(fixture, of: fixture.tokens[0])

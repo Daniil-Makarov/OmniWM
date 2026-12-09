@@ -37,6 +37,51 @@ extension NiriLayoutHandler {
         scheduleOverflowCheck()
     }
 
+    /// Some apps (Terminal) keep answering with their previous size for a few dozen milliseconds after a shrink, so a
+    /// size that looks refused is measured again once the window had time to settle. `confirmed` runs with the
+    /// settled frame only while the layout still asks for that size and the window is still bigger than asked.
+    func confirmSizeTaken(
+        pid: pid_t,
+        windowId: Int,
+        asked: CGRect,
+        taken: CGRect,
+        expectedWindow: AXWindowRef? = nil,
+        _ confirmed: @escaping @MainActor (CGRect) -> Void
+    ) {
+        // The write can ask for more than the layout's node (a reported minimum size raises it), so "the layout still
+        // asks for that size" compares the node with itself at the time of the write, not with the written frame.
+        let askedNode = nodeFrame(pid: pid, windowId: windowId)
+        afterSizeSettles { [weak self] in
+            guard let self, let controller,
+                  let entry = controller.workspaceManager.entry(forPid: pid, windowId: windowId),
+                  let axRef = entry.axRef,
+                  expectedWindow.map({ sameAXWindowIdentity(axRef, $0) }) ?? true,
+                  let askedNode,
+                  let stillAsked = nodeFrame(pid: pid, windowId: windowId),
+                  abs(stillAsked.width - askedNode.width) <= AXRecentFrameWriteFailure.maxAcceptedSizeSnap,
+                  abs(stillAsked.height - askedNode.height) <= AXRecentFrameWriteFailure.maxAcceptedSizeSnap
+            else { return }
+            let settled = controller.mouseEventHandler.nativeWindowFrameProvider(axRef) ?? taken
+            guard settled.width > asked.width + FrameTolerance.frameWrite
+                || settled.height > asked.height + FrameTolerance.frameWrite
+            else {
+                MouseTrace.record(
+                    "size-settled win=\(windowId) asked=\(TraceFormat.rect(asked)) taken=\(TraceFormat.rect(taken)) "
+                        + "settled=\(TraceFormat.rect(settled))"
+                )
+                return
+            }
+            confirmed(settled)
+        }
+    }
+
+    private func nodeFrame(pid: pid_t, windowId: Int) -> CGRect? {
+        guard let controller,
+              let entry = controller.workspaceManager.entry(forPid: pid, windowId: windowId)
+        else { return nil }
+        return controller.niriEngine?.findNode(for: entry.token, in: entry.workspaceId)?.frame
+    }
+
     func scheduleOverflowCheck() {
         guard !overflowReports.isEmpty, !isOverflowCheckScheduled else { return }
         isOverflowCheckScheduled = true
