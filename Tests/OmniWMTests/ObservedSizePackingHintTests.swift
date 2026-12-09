@@ -837,6 +837,7 @@ final class ObservedSizePackingHintTests: XCTestCase {
             )
         }
         controller.serviceLifecycleManager.connectAXFrameCallbacks(controller)
+        controller.niriLayoutHandler.afterSizeSettles = { $0() }
         let initial = Fixture(
             controller: controller,
             workspaceId: workspaceId,

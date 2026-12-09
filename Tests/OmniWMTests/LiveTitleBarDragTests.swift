@@ -2162,6 +2162,27 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 2)
     }
 
+    func testAStaleSizeThatSettlesToTheAskedSizeIsNeitherUndoneNorLearned() throws {
+        let fixture = try makeFixture(pid: 938_100)
+        let watch = watchOverflows(fixture)
+        var settling: [@MainActor () -> Void] = []
+        fixture.controller.niriLayoutHandler.afterSizeSettles = { settling.append($0) }
+        try stackDrop(fixture.tokens[1], onto: fixture.tokens[2], in: fixture)
+        let height = fixture.controller.insetWorkingFrame(for: fixture.monitor).height
+
+        try appTakes(height * 0.4, more: fixture.tokens[1], in: fixture, watch, clamping: true)
+        try appTakes(height * 0.4, more: fixture.tokens[1], in: fixture, watch)
+        let asked = fixture.engine.findNode(for: fixture.tokens[1], in: fixture.workspaceId)?.frame
+        watch.shown[fixture.tokens[1].windowId] = asked
+        XCTAssertEqual(settling.count, 2)
+        settling.forEach { $0() }
+        checkOverflows(fixture)
+
+        XCTAssertNil(fixture.manager.observedSizeEvidence(for: fixture.tokens[1]))
+        XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 2)
+        XCTAssertNil(fixture.controller.columnModeToast.message)
+    }
+
     func testTheAutomaticUndoKeepsTheFocusedWindow() throws {
         let fixture = try makeFixture(pid: 938_147)
         let watch = watchOverflows(fixture)
@@ -2243,6 +2264,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         let watch = OverflowWatch()
         fixture.controller.niriLayoutHandler.layoutStepClock = { [clock = watch.clock] in clock.now }
         fixture.controller.serviceLifecycleManager.connectAXFrameCallbacks(fixture.controller)
+        fixture.controller.niriLayoutHandler.afterSizeSettles = { $0() }
         addTeardownBlock { @MainActor in fixture.controller.columnModeToast.destroy() }
         return watch
     }

@@ -6,7 +6,7 @@ import Foundation
 import OmniWMIPC
 
 extension WMController {
-    func adoptObservedMinimumAfterStableSizeClamp(_ result: AXFrameApplyResult) {
+    func adoptObservedMinimumAfterStableSizeClamp(_ result: AXFrameApplyResult, observedFrame: CGRect? = nil) {
         guard let entry = workspaceManager.entry(forPid: result.pid, windowId: result.windowId),
               let axRef = entry.axRef,
               sameAXWindowIdentity(axRef, result.expectedWindow),
@@ -14,7 +14,7 @@ extension WMController {
               entry.layoutReason == .standard,
               entry.hiddenState == nil,
               !workspaceManager.isWindowSuppressedByMacOS(entry.token),
-              let observed = result.writeResult.observedFrame?.size
+              let observed = (observedFrame ?? result.writeResult.observedFrame)?.size
         else {
             return
         }

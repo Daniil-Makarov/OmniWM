@@ -367,12 +367,19 @@ extension ServiceLifecycleManager {
                 targetFrame: refusal.targetFrame, applied: false
             )
             controller?.axEventHandler.handleTerminalFrameRefusal(refusal)
-            controller?.niriLayoutHandler.reportSizeTaken(
+            controller?.niriLayoutHandler.confirmSizeTaken(
                 pid: refusal.pid,
                 windowId: refusal.windowId,
                 asked: refusal.targetFrame,
                 taken: refusal.observedFrame
-            )
+            ) { [weak controller] settled in
+                controller?.niriLayoutHandler.reportSizeTaken(
+                    pid: refusal.pid,
+                    windowId: refusal.windowId,
+                    asked: refusal.targetFrame,
+                    taken: settled
+                )
+            }
             controller?.axEventHandler.releaseFocusLossRescan(windowId: refusal.windowId)
         }
         controller.axManager.onFrameApplyTerminated = { [weak controller] result in
@@ -387,13 +394,20 @@ extension ServiceLifecycleManager {
             self?.handleFrameApplySucceeded(result)
         }
         controller.axManager.onStableSizeClamp = { [weak controller] result in
-            controller?.adoptObservedMinimumAfterStableSizeClamp(result)
-            if let taken = result.writeResult.observedFrame {
+            guard let taken = result.writeResult.observedFrame else { return }
+            controller?.niriLayoutHandler.confirmSizeTaken(
+                pid: result.pid,
+                windowId: result.windowId,
+                asked: result.targetFrame,
+                taken: taken,
+                expectedWindow: result.expectedWindow
+            ) { [weak controller] settled in
+                controller?.adoptObservedMinimumAfterStableSizeClamp(result, observedFrame: settled)
                 controller?.niriLayoutHandler.reportSizeTaken(
                     pid: result.pid,
                     windowId: result.windowId,
                     asked: result.targetFrame,
-                    taken: taken,
+                    taken: settled,
                     expectedWindow: result.expectedWindow
                 )
             }

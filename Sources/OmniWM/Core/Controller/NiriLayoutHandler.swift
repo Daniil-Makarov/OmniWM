@@ -52,6 +52,13 @@ enum StructuralMutationOutcome: Equatable {
     var layoutStepClock: @MainActor () -> TimeInterval = { CACurrentMediaTime() }
     var overflowReports: [WindowToken: TimeInterval] = [:]
     var isOverflowCheckScheduled = false
+    static let sizeSettleDelay: Duration = .milliseconds(200)
+    var afterSizeSettles: @MainActor (@escaping @MainActor () -> Void) -> Void = { work in
+        Task { @MainActor in
+            try? await Task.sleep(for: NiriLayoutHandler.sizeSettleDelay)
+            work()
+        }
+    }
     var unshownOverflowMessage: UnshownOverflowMessage?
     var preservedOverviewViewports: Set<WorkspaceDescriptor.ID> = []
 
