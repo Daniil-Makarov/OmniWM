@@ -180,6 +180,7 @@ extension AXEventHandler {
     }
 
     func cleanupAdmissionStateForTerminatedApp(pid: pid_t) {
+        lifecycleQueries.exhaustedAdmissionRescans.removeValue(forKey: pid)?.cancel()
         let retryWindowIds = admissionRetryStateByWindowId.compactMap { windowId, state -> UInt32? in
             guard state.expectedToken?.pid == pid
                 || state.trigger.protectionPIDs.contains(pid)

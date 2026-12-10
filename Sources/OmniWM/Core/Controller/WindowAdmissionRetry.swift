@@ -414,6 +414,9 @@ extension AXEventHandler {
             resumeQueuedIdentityRebind(for: source.handle)
         }
         recheckExhaustedRetryLater(windowId: windowId)
+        if schedule.trigger.admitsUntrackedWindow, let pid = schedule.expectedToken?.pid {
+            rescanExhaustedAdmissionLater(pid: pid)
+        }
     }
 
     private func scheduleAdmissionRetryTask(
