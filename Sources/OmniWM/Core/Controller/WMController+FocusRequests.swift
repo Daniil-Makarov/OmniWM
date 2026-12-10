@@ -226,15 +226,6 @@ extension WMController {
     }
 
     private func settleFocusHandoff(_ handoff: FocusHandoffSelection, request: ManagedFocusRequest, applied: Bool) {
-        if let promotedHandoffSourceToken = handoff.promotedSourceToken,
-           !request.origin.allowsSameAppHandoff,
-           !applied
-        {
-            cancelManagedFocusRequestAndRestoreSource(
-                request,
-                sourceToken: promotedHandoffSourceToken
-            )
-        }
         let replacementIsStaged: Bool
         if case .some(.awaitingSameAppActivation) = intentLedger.activeManagedRequest(
             requestId: request.requestId
@@ -242,6 +233,16 @@ extension WMController {
             replacementIsStaged = true
         } else {
             replacementIsStaged = false
+        }
+        if let promotedHandoffSourceToken = handoff.promotedSourceToken,
+           !request.origin.allowsSameAppHandoff,
+           !applied,
+           !replacementIsStaged
+        {
+            cancelManagedFocusRequestAndRestoreSource(
+                request,
+                sourceToken: promotedHandoffSourceToken
+            )
         }
         if let supersededHandoff = handoff.superseded, !applied, !replacementIsStaged {
             cancelManagedFocusRequest(request)

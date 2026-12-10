@@ -73,9 +73,10 @@ final class FocusWithoutRaiseTests: XCTestCase {
             (.focusFollowsMouse, false, .tiling, true),
             (.focusFollowsMouse, true, .floating, true),
             (.focusFollowsMouse, true, .tiling, false),
-            (.keyboardOrProgrammatic, true, .tiling, true),
-            (.pointerSelection, true, .tiling, true),
-            (.pointerHover, true, .tiling, true)
+            (.keyboardOrProgrammatic, true, .floating, true),
+            (.keyboardOrProgrammatic, true, .tiling, false),
+            (.pointerSelection, true, .floating, true),
+            (.pointerHover, true, .floating, true)
         ]
         for (origin, raiseOnMouseFocus, mode, hasFloat) in cases {
             let fixture = try makeFixture(raiseOnMouseFocus: raiseOnMouseFocus)
@@ -123,7 +124,86 @@ final class FocusWithoutRaiseTests: XCTestCase {
         XCTAssertEqual(fixture.recorder.operations, [.focus(target), .raise])
     }
 
-    func testCoveredMouseFocusPromotionRetainsKeyboardAndClickRaising() throws {
+    func testCoveredTiledFocusKeepsFloatingAboveForEveryOrigin() throws {
+        for origin: ManagedFocusOrigin in [.keyboardOrProgrammatic, .pointerSelection, .pointerHover] {
+            for covered: Bool? in [true, false, nil] {
+                let fixture = try makeFixture()
+                let target = addWindow(
+                    pid: 820_070, windowId: 820_170, to: fixture.workspaceId, controller: fixture.controller
+                )
+                let floating = addWindow(
+                    pid: 820_071, windowId: 820_171, to: fixture.workspaceId, controller: fixture.controller,
+                    mode: .floating
+                )
+                fixture.recorder.coverage = covered
+
+                fixture.controller.focusWindow(target, origin: origin)
+
+                XCTAssertEqual(
+                    fixture.recorder.operations,
+                    covered == true ? [.focus(target)] : [.focus(target), .raise],
+                    "origin=\(origin), covered=\(String(describing: covered))"
+                )
+                XCTAssertEqual(fixture.recorder.coverageQueries.map(\.windowId), [UInt32(target.windowId)])
+                XCTAssertEqual(
+                    fixture.recorder.coverageQueries.map(\.candidates), [Set([UInt32(floating.windowId)])]
+                )
+            }
+        }
+    }
+
+    func testCoveredSameAppKeyboardFocusHandsOffWithoutRaiseOrPointer() throws {
+        let fixture = try makeFixture()
+        let source = addWindow(pid: 820_072, windowId: 820_172, to: fixture.workspaceId, controller: fixture.controller)
+        let target = addWindow(
+            pid: source.pid, windowId: 820_173, to: fixture.workspaceId, controller: fixture.controller
+        )
+        _ = addWindow(
+            pid: 820_073, windowId: 820_174, to: fixture.workspaceId, controller: fixture.controller, mode: .floating
+        )
+        setFocused(source, in: fixture.workspaceId, controller: fixture.controller)
+        fixture.recorder.coverage = true
+
+        fixture.controller.focusWindow(target)
+        let request = try XCTUnwrap(fixture.controller.intentLedger.activeManagedRequest)
+        XCTAssertEqual(request.token, target)
+        XCTAssertEqual(request.phase, .awaitingSameAppActivation(sourceToken: source))
+        XCTAssertEqual(fixture.recorder.operations, [.deactivate(source)])
+
+        fixture.controller.focusWindow(target)
+        XCTAssertEqual(
+            fixture.controller.intentLedger.activeManagedRequest?.phase,
+            .awaitingSameAppActivation(sourceToken: source)
+        )
+        let stagedRequest = try XCTUnwrap(fixture.controller.intentLedger.activeManagedRequest)
+        fixture.recorder.operations.removeAll()
+
+        fixture.controller.axEventHandler.handleIntentExpired(stagedRequest.requestId)
+
+        XCTAssertEqual(fixture.recorder.operations, [.activateSameApp(target)])
+        XCTAssertEqual(fixture.controller.intentLedger.activeManagedRequest?.token, target)
+    }
+
+    func testCoveredTiledFocusSkipsDeferredWorkerRaise() throws {
+        for covered in [true, false] {
+            let fixture = try makeFixture()
+            let target = addWindow(
+                pid: 820_074, windowId: 820_175, to: fixture.workspaceId, controller: fixture.controller
+            )
+            _ = addWindow(
+                pid: 820_075, windowId: 820_176, to: fixture.workspaceId, controller: fixture.controller,
+                mode: .floating
+            )
+            fixture.recorder.coverage = covered
+
+            fixture.controller.focusWindow(target, raisesWindow: false, requiresWorkerRaise: true)
+
+            XCTAssertEqual(fixture.recorder.queuedRaises.count, covered ? 0 : 1, "covered=\(covered)")
+            XCTAssertFalse(fixture.recorder.operations.contains(.raise))
+        }
+    }
+
+    func testCoveredMouseFocusPromotionKeepsFloatingAboveForKeyboardAndClick() throws {
         for origin: ManagedFocusOrigin in [.keyboardOrProgrammatic, .pointerSelection, .pointerHover] {
             let fixture = try makeFixture(raiseOnMouseFocus: true)
             let target = addWindow(
@@ -141,8 +221,8 @@ final class FocusWithoutRaiseTests: XCTestCase {
             fixture.controller.focusWindow(target, origin: .focusFollowsMouse)
             fixture.controller.focusWindow(target, origin: origin)
 
-            XCTAssertEqual(fixture.recorder.operations, [.focus(target), .focus(target), .raise])
-            XCTAssertEqual(fixture.recorder.coverageQueries.count, 1)
+            XCTAssertEqual(fixture.recorder.operations, [.focus(target), .focus(target)])
+            XCTAssertEqual(fixture.recorder.coverageQueries.count, 2)
             XCTAssertEqual(fixture.controller.intentLedger.activeManagedRequest?.origin, origin)
         }
     }

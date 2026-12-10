@@ -10,9 +10,17 @@ extension WMController {
         entry: borrowing WindowState,
         request: ManagedFocusRequest? = nil
     ) -> Bool {
-        guard origin.allowsSameAppHandoff else { return true }
         if origin == .focusFollowsMouse, !settings.focus.raiseOnMouseFocus { return false }
-        guard entry.mode == .tiling, let windowId = UInt32(exactly: entry.windowId) else { return true }
+        return !isTiledWindowCoveredByFloating(entry, request: request)
+    }
+
+    /// Floating windows stay above tiles: a tiled window that a visible floating window overlaps from
+    /// above is focused without being raised, whatever asked for the focus.
+    func isTiledWindowCoveredByFloating(
+        _ entry: borrowing WindowState,
+        request: ManagedFocusRequest? = nil
+    ) -> Bool {
+        guard entry.mode == .tiling, let windowId = UInt32(exactly: entry.windowId) else { return false }
         var candidates: Set<UInt32> = []
         for workspaceId in workspaceManager.visibleWorkspaceIds() {
             workspaceManager.windowQueries.forEachWindow(in: workspaceId, mode: .floating) { floatingEntry in
@@ -23,14 +31,14 @@ extension WMController {
                 }
             }
         }
-        guard !candidates.isEmpty else { return true }
+        guard !candidates.isEmpty else { return false }
         let landingFrame: CGRect?
         if let request, request.origin.checksNiriLandingCoverage {
             landingFrame = settledKeyboardFocusFrame(for: entry)
         } else {
             landingFrame = nil
         }
-        return windowFocusOperations.hasOverlappingWindowsAbove(windowId, candidates, landingFrame) != true
+        return windowFocusOperations.hasOverlappingWindowsAbove(windowId, candidates, landingFrame) == true
     }
 
     @discardableResult
