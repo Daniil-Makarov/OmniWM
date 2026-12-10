@@ -563,6 +563,7 @@ export type OmniWMSettings = {
         revealModifier: ("off" | "option" | "control" | "command" | "shift" | "controlOption" | "optionCommand" | "optionShift" | "controlCommand" | "controlShift" | "commandShift" | "controlOptionCommand" | "controlOptionShift" | "optionCommandShift" | "controlCommandShift" | "controlOptionCommandShift")?,
         showAccentHighlights: boolean?,
         showFloatingWindows: boolean?,
+        showHiddenAppWindows: boolean?,
         showItemBackgrounds: boolean?,
         showLabels: boolean?,
         solidBlackBackground: boolean?,

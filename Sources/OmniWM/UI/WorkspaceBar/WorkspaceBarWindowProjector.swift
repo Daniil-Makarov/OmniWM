@@ -24,6 +24,7 @@ struct WorkspaceBarWindowProjector {
         _ entry: WindowState,
         options: WorkspaceBarProjectionOptions
     ) -> Bool {
+        if !options.showHiddenAppWindows, workspaceManager.isAppHidden(pid: entry.pid) { return true }
         guard !options.excludedBundleIDs.isEmpty else { return false }
         return options.excludes(bundleId: bundleId(for: entry))
     }

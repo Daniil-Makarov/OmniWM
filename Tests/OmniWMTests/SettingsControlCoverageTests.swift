@@ -14,8 +14,9 @@ final class SettingsControlCoverageTests: XCTestCase {
         "Keep Awake and Move Mouse to Focused Window have status-menu controls.": [
             .generalPreventSleepEnabled, .focusMoveMouseToFocusedWindow
         ],
-        "App activation focus, edge hover navigation and the viewport visibility threshold are file preferences.": [
-            .focusFollowsAppActivation, .focusEdgeHoverNavigation, .niriKeepViewportMinVisible
+        "App activation focus, edge hover navigation, the viewport visibility threshold and hidden-app windows in the bar are file preferences.": [
+            .focusFollowsAppActivation, .focusEdgeHoverNavigation, .niriKeepViewportMinVisible,
+            .workspaceBarShowHiddenAppWindows
         ],
         "The hotkey master switch and scratchpad labels are file preferences.": [
             .generalHotkeysEnabled,

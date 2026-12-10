@@ -8,6 +8,7 @@ struct WorkspaceBarProjectionOptions: Equatable {
     let hideEmptyWorkspaces: Bool
     let showFloatingWindows: Bool
     let excludedBundleIDs: Set<String>
+    var showHiddenAppWindows = true
     var layoutWindowTargets = false
 
     func excludes(bundleId: String?) -> Bool {
@@ -26,6 +27,7 @@ extension ResolvedBarSettings {
             hideEmptyWorkspaces: hideEmptyWorkspaces,
             showFloatingWindows: showFloatingWindows,
             excludedBundleIDs: excludedBundleIDs,
+            showHiddenAppWindows: showHiddenAppWindows,
             layoutWindowTargets: layoutWindowTargets
         )
     }

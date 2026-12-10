@@ -11,6 +11,7 @@ extension SettingsExport {
         var notificationBadgeRefreshIntervalSeconds: Double
         var showLabels: Bool
         var showFloatingWindows: Bool
+        var showHiddenAppWindows = true
         var windowLevel: WorkspaceBarWindowLevel
         var position: WorkspaceBarPosition
         var notchMode: WorkspaceBarNotchMode
@@ -59,6 +60,7 @@ extension SettingsExport.WorkspaceBar {
         )
         showLabels = try container.decode(Bool.self, forKey: .showLabels)
         showFloatingWindows = try container.decode(Bool.self, forKey: .showFloatingWindows)
+        showHiddenAppWindows = try container.decode(.showHiddenAppWindows, or: defaults.showHiddenAppWindows)
         windowLevel = try container.decode(WorkspaceBarWindowLevel.self, forKey: .windowLevel)
         position = try container.decode(WorkspaceBarPosition.self, forKey: .position)
         notchMode = try container.decode(WorkspaceBarNotchMode.self, forKey: .notchMode)

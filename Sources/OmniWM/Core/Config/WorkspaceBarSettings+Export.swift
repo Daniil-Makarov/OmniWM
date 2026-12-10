@@ -12,6 +12,7 @@ extension WorkspaceBarSettings {
             notificationBadgeRefreshIntervalSeconds: notificationBadgeRefreshIntervalSeconds,
             showLabels: showLabels,
             showFloatingWindows: showFloatingWindows,
+            showHiddenAppWindows: showHiddenAppWindows,
             windowLevel: windowLevel,
             position: position,
             notchMode: notchMode,

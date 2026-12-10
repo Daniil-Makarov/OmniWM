@@ -258,6 +258,7 @@ enum SettingsFieldID: String, CaseIterable {
     case workspaceBarRevealModifier = "workspaceBar.revealModifier"
     case workspaceBarShowAccentHighlights = "workspaceBar.showAccentHighlights"
     case workspaceBarShowFloatingWindows = "workspaceBar.showFloatingWindows"
+    case workspaceBarShowHiddenAppWindows = "workspaceBar.showHiddenAppWindows"
     case workspaceBarShowItemBackgrounds = "workspaceBar.showItemBackgrounds"
     case workspaceBarShowLabels = "workspaceBar.showLabels"
     case workspaceBarSolidBlackBackground = "workspaceBar.solidBlackBackground"

@@ -255,6 +255,7 @@ extension WMController {
     }
 
     private func isScriptBarExcluded(_ token: WindowToken, _ context: ScriptBarContext) -> Bool {
+        if !context.options.showHiddenAppWindows, context.hidden.contains(token.pid) { return true }
         guard !context.options.excludedBundleIDs.isEmpty else { return false }
         let replacement = context.windows.withEntry(token) { $0.managedReplacementMetadata?.bundleId }
         return context.options.excludes(bundleId: (replacement ?? nil) ?? context.cache.cachedBundleId(for: token.pid))
