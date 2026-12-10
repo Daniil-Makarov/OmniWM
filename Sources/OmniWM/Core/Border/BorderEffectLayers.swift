@@ -76,7 +76,8 @@ extension BorderEffectLayers {
             } else {
                 glowColorLayer.colors = [baseColor, baseColor]
             }
-            let points = glow.color == nil ? gradient.map { Self.gradientUnitPoints(for: $0.direction) } : nil
+            glowColorLayer.locations = glow.color == nil && gradient != nil ? gradientStrokeLayer.locations : nil
+            let points = glow.color == nil ? gradient.map { Self.gradientUnitPoints(for: $0) } : nil
             glowColorLayer.startPoint = points?.start ?? CGPoint(x: 0, y: 0)
             glowColorLayer.endPoint = points?.end ?? CGPoint(x: 0, y: 1)
             updateGlowBands(
@@ -115,11 +116,18 @@ extension BorderEffectLayers {
                 ?? Self.roundedRectPath(in: geometry.targetFrame, radii: radii)
         )
         let surfaceBounds = CGRect(origin: .zero, size: geometry.surfaceFrame.size)
-        let points = Self.gradientUnitPoints(for: gradient?.direction ?? .topLeftToBottomRight)
+        let points = gradient.map { Self.gradientUnitPoints(for: $0) }
+            ?? Self.gradientUnitPoints(for: BorderGradientDirection.topLeftToBottomRight)
         gradientStrokeLayer.isHidden = false
         gradientStrokeLayer.frame = surfaceBounds
-        gradientStrokeLayer.colors = gradient.map { [Self.cgColor($0.start), Self.cgColor($0.end)] }
-            ?? [baseColor, baseColor]
+        if let gradient {
+            let stops = Self.gradientStops(for: gradient)
+            gradientStrokeLayer.colors = stops.colors
+            gradientStrokeLayer.locations = stops.locations
+        } else {
+            gradientStrokeLayer.colors = [baseColor, baseColor]
+            gradientStrokeLayer.locations = nil
+        }
         gradientStrokeLayer.startPoint = points.start
         gradientStrokeLayer.endPoint = points.end
         gradientRingMaskLayer.frame = surfaceBounds
@@ -217,6 +225,64 @@ extension BorderEffectLayers {
 }
 
 extension BorderEffectLayers {
+    static func gradientStops(for gradient: BorderGradient) -> (colors: [CGColor], locations: [NSNumber]?) {
+        if let middle = gradient.middle {
+            return (
+                colors: [cgColor(gradient.start), cgColor(middle), cgColor(gradient.end)],
+                locations: [0, 0.5, 1]
+            )
+        }
+        return (colors: [cgColor(gradient.start), cgColor(gradient.end)], locations: nil)
+    }
+
+    static func gradientUnitPoints(for gradient: BorderGradient) -> (start: CGPoint, end: CGPoint) {
+        guard let angle = gradient.angle, angle.isFinite else {
+            return gradientUnitPoints(for: gradient.direction)
+        }
+        let topDown = angleGradientTopDownPoints(degrees: angle)
+        // CALayer unit space is y-up (see topLeftToBottomRight: top-left = (0, 1)).
+        return (
+            start: CGPoint(x: topDown.start.x, y: 1 - topDown.start.y),
+            end: CGPoint(x: topDown.end.x, y: 1 - topDown.end.y)
+        )
+    }
+
+    /// Hyprland-style angle gradient in normalized top-down coordinates (x right, y down).
+    /// For a in [0, 90]: s = sin(a), progress t = s·x + (1−s)·y, so 0° = top→bottom, 90° = left→right.
+    /// Other quadrants are mirrored the way Hyprland does it.
+    static func angleGradientTopDownPoints(degrees: Double) -> (start: CGPoint, end: CGPoint) {
+        var a = degrees.truncatingRemainder(dividingBy: 360)
+        if a < 0 { a += 360 }
+        var flipX = false
+        var flipY = false
+        if a > 270 {
+            flipX = true
+            a = 360 - a
+        } else if a > 180 {
+            flipX = true
+            flipY = true
+            a -= 180
+        } else if a > 90 {
+            flipY = true
+            a = 180 - a
+        }
+        let s = sin(a * .pi / 180)
+        let dx = s
+        let dy = 1 - s
+        let lengthSquared = dx * dx + dy * dy
+        var start = CGPoint(x: 0, y: 0)
+        var end = CGPoint(x: dx / lengthSquared, y: dy / lengthSquared)
+        if flipX {
+            start.x = 1 - start.x
+            end.x = 1 - end.x
+        }
+        if flipY {
+            start.y = 1 - start.y
+            end.y = 1 - end.y
+        }
+        return (start: start, end: end)
+    }
+
     private static func gradientUnitPoints(
         for direction: BorderGradientDirection
     ) -> (start: CGPoint, end: CGPoint) {

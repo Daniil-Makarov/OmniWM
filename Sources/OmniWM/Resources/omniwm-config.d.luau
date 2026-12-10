@@ -91,8 +91,15 @@ export type OmniWMSettings = {
             radius: number,
         }?,
         gradient: {
+            angle: number?,
             dark: {
                 ["end"]: {
+                    alpha: number,
+                    blue: number,
+                    green: number,
+                    red: number,
+                }?,
+                middle: {
                     alpha: number,
                     blue: number,
                     green: number,
@@ -113,6 +120,12 @@ export type OmniWMSettings = {
                 green: number,
                 red: number,
             },
+            middle: {
+                alpha: number,
+                blue: number,
+                green: number,
+                red: number,
+            }?,
             start: {
                 alpha: number,
                 blue: number,

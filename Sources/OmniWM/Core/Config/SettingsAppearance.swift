@@ -16,6 +16,7 @@ enum BorderGradientDirection: String, Codable, CaseIterable, Equatable, Hashable
 struct BorderGradientColors: Codable, Equatable {
     var start: SettingsColor?
     var end: SettingsColor?
+    var middle: SettingsColor? = nil
 }
 
 struct BorderGradient: Codable, Equatable {
@@ -24,6 +25,11 @@ struct BorderGradient: Codable, Equatable {
     var end: SettingsColor
     var direction: BorderGradientDirection
     var dark: BorderGradientColors?
+    /// Optional colour stop at the midpoint (location 0.5) between `start` and `end`.
+    var middle: SettingsColor? = nil
+    /// Optional gradient angle in degrees (Hyprland semantics: 0° = top→bottom, 90° = left→right).
+    /// When set it overrides `direction`.
+    var angle: Double? = nil
 
     static let `default` = BorderGradient(
         enabled: false,
