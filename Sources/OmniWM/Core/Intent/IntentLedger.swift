@@ -376,8 +376,7 @@ extension IntentLedger {
         guard let index = openIndex(where: { $0.id == requestId }),
               case let .focusWindow(token, workspaceId, requestPhase) = entries[index].kind,
               token.pid == sourceToken.pid,
-              token != sourceToken,
-              entries[index].origin.allowsSameAppHandoff
+              token != sourceToken
         else {
             return nil
         }
