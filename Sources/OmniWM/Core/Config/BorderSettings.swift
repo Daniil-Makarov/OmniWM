@@ -63,7 +63,7 @@ final class BorderSettings {
         var gradient = gradient ?? .default
         var dark = gradient.dark ?? BorderGradientColors(start: nil, end: nil)
         dark[keyPath: keyPath] = color
-        gradient.dark = dark.start == nil && dark.end == nil ? nil : dark
+        gradient.dark = dark.start == nil && dark.end == nil && dark.middle == nil ? nil : dark
         self.gradient = gradient
     }
 
@@ -135,21 +135,32 @@ final class BorderSettings {
         guard var gradient else { return nil }
         let darkStopsFinite = gradient.dark.map {
             ($0.start.map(Self.isFinite) ?? true) && ($0.end.map(Self.isFinite) ?? true)
+                && ($0.middle.map(Self.isFinite) ?? true)
         } ?? true
         guard isFinite(gradient.start),
               isFinite(gradient.end),
+              gradient.middle.map(Self.isFinite) ?? true,
+              gradient.angle.map(\.isFinite) ?? true,
               darkStopsFinite
         else {
             return fallback
         }
         gradient.start = validatedColor(gradient.start)
         gradient.end = validatedColor(gradient.end)
+        gradient.middle = gradient.middle.map(Self.validatedColor)
+        gradient.angle = gradient.angle.map(Self.normalizedGradientAngle)
         if var dark = gradient.dark {
             dark.start = dark.start.map(Self.validatedColor)
             dark.end = dark.end.map(Self.validatedColor)
+            dark.middle = dark.middle.map(Self.validatedColor)
             gradient.dark = dark
         }
         return gradient
+    }
+
+    static func normalizedGradientAngle(_ angle: Double) -> Double {
+        let normalized = angle.truncatingRemainder(dividingBy: 360)
+        return normalized < 0 ? normalized + 360 : normalized
     }
 
     private static func validatedGlow(

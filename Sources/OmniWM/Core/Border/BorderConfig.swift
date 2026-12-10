@@ -110,6 +110,7 @@ struct BorderConfig: Equatable {
         var resolved = gradient
         resolved.start = resolvedColor(gradient.start, dark: gradient.dark?.start, isDark: isDark)
         resolved.end = resolvedColor(gradient.end, dark: gradient.dark?.end, isDark: isDark)
+        resolved.middle = resolvedOptionalColor(gradient.middle, dark: gradient.dark?.middle, isDark: isDark)
         resolved.dark = nil
         return resolved
     }
