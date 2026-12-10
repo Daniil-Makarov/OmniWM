@@ -102,6 +102,10 @@ extension AXEventHandler {
         var exhaustedRetryRecheckSleeper: @MainActor (Duration) async throws -> Void = {
             try await Task.sleep(for: $0)
         }
+        var exhaustedAdmissionRescans: [pid_t: Task<Void, Never>] = [:]
+        var exhaustedAdmissionRescanSleeper: @MainActor (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        }
     }
 
     func enqueueLifecycleQuery(windowId: UInt32, kind: LifecycleQueryKind) {
@@ -214,6 +218,10 @@ extension AXEventHandler {
         lifecycleQueries.exhaustedRetryRecheckIsStale = false
         lifecycleQueries.exhaustedRetrySweep?.cancel()
         lifecycleQueries.exhaustedRetrySweep = nil
+        for task in lifecycleQueries.exhaustedAdmissionRescans.values {
+            task.cancel()
+        }
+        lifecycleQueries.exhaustedAdmissionRescans.removeAll()
     }
 
     func isBorderSuppressedByOrderOut(for token: WindowToken, admission: UInt64) -> Bool {

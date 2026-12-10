@@ -192,6 +192,16 @@ enum AdmissionRetryTrigger {
         }
     }
 
+    /// Whether the retry tries to admit a window OmniWM does not track yet, rather than rework a tracked one.
+    var admitsUntrackedWindow: Bool {
+        switch self {
+        case .create, .candidate, .focused:
+            true
+        case .identityRebind, .ruleReevaluation:
+            false
+        }
+    }
+
     var protectsMissingEntriesDuringAdmission: Bool {
         if case .ruleReevaluation = self { return false }
         return true
