@@ -618,6 +618,26 @@ final class BorderSurfaceTests: XCTestCase {
     }
 
     @MainActor
+    func testFullPrimarySpanColumnHidesTheFocusBorder() throws {
+        let (controller, entry) = try reconcileFixture()
+        controller.niriLayoutHandler.enableNiriLayout()
+        let engine = try XCTUnwrap(controller.niriEngine)
+        let window = try XCTUnwrap(
+            engine.findNode(for: entry.token, in: entry.workspaceId)
+                ?? engine.addWindow(token: entry.token, to: entry.workspaceId, afterSelection: nil)
+        )
+        let column = try XCTUnwrap(engine.findColumn(containing: window, in: entry.workspaceId))
+        let world = WorldView(controller: controller, liveBoundsProvider: { _ in self.frame })
+        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
+
+        column.isFullWidth = true
+        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
+
+        column.isFullWidth = false
+        XCTAssertEqual(SurfaceDerivation.deriveBorder(world: world)?.token, entry.token)
+    }
+
+    @MainActor
     func testFloatingColorFollowsAppearance() throws {
         let (controller, _) = try reconcileFixture()
         let borders = controller.settings.borders

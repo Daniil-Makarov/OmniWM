@@ -264,6 +264,15 @@ final class NiriLayoutEngine {
         states[workspaceId]?.nodesByToken[token]?.isFullscreen ?? false
     }
 
+    /// True when the window's column is in the full-primary-span state toggled by
+    /// `toggleContainerFullPrimarySpan` (full width, or full height on vertical monitors).
+    func isWindowInFullPrimarySpanColumn(_ token: WindowToken, in workspaceId: WorkspaceDescriptor.ID) -> Bool {
+        guard let window = states[workspaceId]?.nodesByToken[token],
+              let column = findColumn(containing: window, in: workspaceId)
+        else { return false }
+        return column.isFullWidth || column.isFullHeight
+    }
+
     func column(of node: NiriNode) -> NiriContainer? {
         var current = node
         while let parent = current.parent {

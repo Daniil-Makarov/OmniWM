@@ -114,6 +114,7 @@ enum SurfaceDerivation {
         guard world.suppressedFocusToken != token,
               !world.hasPendingNativeFullscreenTransition(in: entry.workspaceId),
               !world.isWindowFullscreenInLayout(entry),
+              entry.mode != .tiling || !world.isWindowInFullPrimarySpanColumn(entry),
               picture != nil ||
               (world.isManagedWindowDisplayable(entry) && !lifecycle.isSuppressedByOrderOut(for: entry)
                   && !world.spaceTopology.isDesktopWindowCoveredByFullscreen(entry.windowId)),

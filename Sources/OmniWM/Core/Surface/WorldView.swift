@@ -77,6 +77,11 @@ struct WorldView {
         }
     }
 
+    func isWindowInFullPrimarySpanColumn(_ entry: borrowing WindowState) -> Bool {
+        guard controller.workspaceManager.activeLayoutKind(for: entry.workspaceId) == .niri else { return false }
+        return controller.niriEngine?.isWindowInFullPrimarySpanColumn(entry.token, in: entry.workspaceId) == true
+    }
+
     func isManagedWindowDisplayable(_ entry: borrowing WindowState) -> Bool {
         controller.isManagedWindowDisplayable(entry)
     }
