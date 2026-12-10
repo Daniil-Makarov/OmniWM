@@ -46,6 +46,10 @@ final class WorkspaceBarSettings {
         didSet { onChange?() }
     }
 
+    var showHiddenAppWindows = WorkspaceBarSettings.defaults.showHiddenAppWindows {
+        didSet { onChange?() }
+    }
+
     var windowLevel = WorkspaceBarSettings.defaults.windowLevel {
         didSet { onChange?() }
     }
@@ -220,6 +224,7 @@ extension WorkspaceBarSettings {
         notificationBadgeRefreshIntervalSeconds = bar.notificationBadgeRefreshIntervalSeconds
         showLabels = bar.showLabels
         showFloatingWindows = bar.showFloatingWindows
+        showHiddenAppWindows = bar.showHiddenAppWindows
         windowLevel = bar.windowLevel
         position = bar.position
         notchMode = bar.notchMode
@@ -361,6 +366,7 @@ extension WorkspaceBarSettings {
             deduplicateAppIcons: override?.deduplicateAppIcons ?? deduplicateAppIcons,
             hideEmptyWorkspaces: override?.hideEmptyWorkspaces ?? hideEmptyWorkspaces,
             excludedBundleIDs: excludedBundleIDs,
+            showHiddenAppWindows: showHiddenAppWindows,
             reserveLayoutSpace: override?.reserveLayoutSpace ?? reserveLayoutSpace,
             autoHide: override?.autoHide ?? autoHide,
             edgeReveal: _profileOverride?.edgeReveal ?? edgeReveal,

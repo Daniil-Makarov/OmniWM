@@ -186,6 +186,7 @@ struct ResolvedBarSettings: Equatable {
     let deduplicateAppIcons: Bool
     let hideEmptyWorkspaces: Bool
     let excludedBundleIDs: Set<String>
+    var showHiddenAppWindows = true
     let reserveLayoutSpace: Bool
     var autoHide = false
     var edgeReveal = true

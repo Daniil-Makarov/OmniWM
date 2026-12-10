@@ -94,6 +94,42 @@ final class ConfigScriptWorkspaceBarReadTests: XCTestCase {
         """, expecting: .workspaceBar, snapshot: snapshot)
     }
 
+    func testHiddenAppWindowsLeaveTheScriptBarLikeTheCLI() async throws {
+        let fixture = try scene()
+        let controller = fixture.controller
+        let manager = controller.workspaceManager
+        controller.settings.workspaceBar.enabled = false
+        controller.settings.workspaceBar.showHiddenAppWindows = false
+        let workspace = fixture.workspace(workspaces[0])
+        let hub = App(bundleId: "fixture.hub", name: "Hub")
+        let editor = App(bundleId: "fixture.editor", name: "Editor")
+        let hidden = WindowToken(pid: 61_001, windowId: fixture.token(11).windowId)
+        let visible = WindowToken(pid: 61_002, windowId: fixture.token(12).windowId)
+        defer {
+            for token in [hidden, visible] {
+                AXWindowService.invalidateCachedTitle(windowId: UInt32(token.windowId))
+            }
+        }
+        track(hub, token: hidden, title: "Hub", in: workspace, with: controller)
+        track(editor, token: visible, title: "Notes", in: workspace, with: controller)
+        manager.setAppHidden(true, pid: hidden.pid, source: .service)
+
+        let snapshot = capture(.workspaceBar, from: controller)
+        let cli = IPCQueryRouter(controller: controller, sessionToken: "").workspaceBarResult()
+        let item = try XCTUnwrap(cli.monitors.first?.workspaces.first { $0.id == workspace.uuidString })
+        XCTAssertEqual(
+            item.windows.map(\.id),
+            [IPCWindowOpaqueID.encode(token: visible, sessionToken: "")]
+        )
+        try await invoke("""
+        \(Self.compareRows)
+        local expected = \(expectedBar(cli, controller: controller))
+        omniwm.on('workspace.active', function(ctx)
+            same(ctx.workspaceBar, expected, 'workspaceBar without hidden apps')
+        end, { reads = { 'workspaceBar' } })
+        """, expecting: .workspaceBar, snapshot: snapshot)
+    }
+
     func testColdCachesLeaveNamesAndTitlesOutAndGroupByProcess() async throws {
         let fixture = try scene()
         let controller = fixture.controller

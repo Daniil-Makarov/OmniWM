@@ -483,6 +483,50 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         }
     }
 
+    func testHiddenAppWindowsLeaveTheBarWhenTurnedOff() throws {
+        let fixture = try makeFixture()
+        let hidden = addWindow(
+            pid: 49_301,
+            windowId: 49_401,
+            bundleId: "com.example.hidden",
+            mode: .tiling,
+            to: fixture
+        )
+        let visible = addWindow(
+            pid: 49_302,
+            windowId: 49_402,
+            bundleId: "com.example.visible",
+            mode: .tiling,
+            to: fixture
+        )
+        let otherId = try XCTUnwrap(fixture.workspaceManager.workspaceId(for: "2", createIfMissing: true))
+        let hiddenOnly = addWindow(
+            token: WindowToken(pid: hidden.pid, windowId: 49_403),
+            bundleId: "com.example.hidden",
+            mode: .tiling,
+            workspaceId: otherId,
+            workspaceManager: fixture.workspaceManager
+        )
+        fixture.workspaceManager.setAppHidden(true, pid: hidden.pid, source: .service)
+
+        let projection = project(
+            fixture,
+            hideEmptyWorkspaces: true,
+            showHiddenAppWindows: false,
+            excludedBundleIDs: []
+        )
+        let item = try XCTUnwrap(projection.items.first { $0.id == fixture.workspaceId })
+        XCTAssertEqual(item.tiledWindows.map(\.id), [visible])
+        XCTAssertFalse(projection.items.contains { $0.id == otherId })
+        XCTAssertEqual(fixture.workspaceManager.entry(for: hiddenOnly)?.workspaceId, otherId)
+
+        fixture.workspaceManager.setAppHidden(false, pid: hidden.pid, source: .service)
+        let shown = project(fixture, hideEmptyWorkspaces: true, showHiddenAppWindows: false, excludedBundleIDs: [])
+        let shownItem = try XCTUnwrap(shown.items.first { $0.id == fixture.workspaceId })
+        XCTAssertEqual(Set(shownItem.tiledWindows.map(\.id)), [hidden, visible])
+        XCTAssertTrue(shown.items.contains { $0.id == otherId })
+    }
+
     func testDeduplicatedMixedVisibilityKeepsExactPIDRowsVisibleFirst() throws {
         let fixture = try makeFixture()
         let hidden = addWindow(
@@ -565,6 +609,7 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         deduplicate: Bool = false,
         hideEmptyWorkspaces: Bool = false,
         showFloatingWindows: Bool = false,
+        showHiddenAppWindows: Bool = true,
         excludedBundleIDs: Set<String>
     ) -> WorkspaceBarProjection {
         WorkspaceBarDataSource(
@@ -578,7 +623,8 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
                 deduplicateAppIcons: deduplicate,
                 hideEmptyWorkspaces: hideEmptyWorkspaces,
                 showFloatingWindows: showFloatingWindows,
-                excludedBundleIDs: excludedBundleIDs
+                excludedBundleIDs: excludedBundleIDs,
+                showHiddenAppWindows: showHiddenAppWindows
             ),
             focusedToken: nil
         )
