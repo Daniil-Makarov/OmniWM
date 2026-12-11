@@ -18,6 +18,9 @@ final class SettingsControlCoverageTests: XCTestCase {
             .focusFollowsAppActivation, .focusEdgeHoverNavigation, .niriKeepViewportMinVisible,
             .workspaceBarShowHiddenAppWindows
         ],
+        "The focus gradient's angle and middle colour stop are file preferences.": [
+            .bordersGradientAngle, .bordersGradientMiddle, .bordersGradientDarkMiddle
+        ],
         "The hotkey master switch and scratchpad labels are file preferences.": [
             .generalHotkeysEnabled,
             .scratchpadsLabels
