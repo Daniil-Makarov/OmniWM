@@ -112,6 +112,7 @@ extension LayoutRefreshController {
             borderSafeFillFrame: layoutFrames?.borderSafeFillFrame ?? monitor.visibleFrame,
             fullscreenLayoutFrame: layoutFrames?.fullscreenLayoutFrame ?? monitor.visibleFrame,
             roomGapLimits: layoutFrames?.roomGapLimits ?? [:],
+            borderlessWorkingFrame: layoutFrames?.borderlessWorkingFrame,
             scale: scale,
             orientation: orientation ?? monitor.autoOrientation
         )

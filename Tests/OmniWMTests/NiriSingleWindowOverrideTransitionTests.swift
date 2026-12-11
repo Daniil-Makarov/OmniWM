@@ -214,6 +214,75 @@ final class NiriSingleWindowOverrideTransitionTests: NiriInteractionTestCase {
         XCTAssertEqual(frame, CGRect(x: 400, y: 175, width: 800, height: 550))
     }
 
+    func testLoneWindowFullWidthToggleOffReturnsToSingleWindowFit() throws {
+        let engine = NiriLayoutEngine()
+        engine.singleWindowFit = .fullScreen
+        let workspaceId = WorkspaceDescriptor.ID()
+        let window = addWindow(engine, pid: 6_815, to: workspaceId)
+        let column = try XCTUnwrap(engine.column(of: window))
+        var state = ViewportState()
+
+        engine.toggleContainerFullPrimarySpan(column, context: context(workspaceId), state: &state)
+        XCTAssertTrue(column.isFullWidth)
+        engine.toggleContainerFullPrimarySpan(column, context: context(workspaceId), state: &state)
+
+        XCTAssertFalse(column.isFullWidth)
+        XCTAssertFalse(column.hasManualSingleWindowWidthOverride)
+        XCTAssertEqual(layout(engine, in: workspaceId)[window.token], workingFrame)
+    }
+
+    func testFullWidthColumnReclaimsBorderClearanceOnOuterEdgesOnly() throws {
+        let engine = NiriLayoutEngine()
+        engine.singleWindowFit = .fullScreen
+        let workspaceId = WorkspaceDescriptor.ID()
+        let top = addWindow(engine, pid: 6_816, to: workspaceId)
+        let column = try XCTUnwrap(engine.column(of: top))
+        let raw = workingFrame
+        let inset = raw.insetBy(dx: 5, dy: 5)
+        var state = ViewportState()
+        state.selectedNodeId = top.id
+        let area = WorkingAreaContext(
+            workingFrame: inset, singleWindowFrame: inset, borderlessWorkingFrame: raw, viewFrame: raw, scale: 2
+        )
+        func frames() -> [WindowToken: CGRect] {
+            engine.calculateLayout(
+                state: state, workspaceId: workspaceId, monitorFrame: inset, gaps: (horizontal: 0, vertical: 0),
+                workingArea: area, orientation: .horizontal, isSettled: true
+            )
+        }
+
+        XCTAssertEqual(frames()[top.token], inset, "a lone window that is not full keeps its border inset")
+        engine.toggleContainerFullPrimarySpan(
+            column,
+            context: .init(workspaceId: workspaceId, motion: .disabled, workingFrame: inset, gaps: 0,
+                           orientation: .horizontal),
+            state: &state
+        )
+        XCTAssertEqual(frames()[top.token], raw)
+
+        let bottom = addWindow(engine, pid: 6_817, to: workspaceId, after: top)
+        XCTAssertEqual(engine.consumeWindowIntoColumn(
+            focusedColumn: column,
+            context: .init(workspaceId: workspaceId, motion: .disabled, workingFrame: inset, gaps: 0,
+                           orientation: .horizontal),
+            state: &state
+        ), .changed)
+        XCTAssertTrue(engine.column(of: bottom) === column)
+        XCTAssertTrue(column.isFullWidth)
+        let stacked = frames()
+        let topFrame = try XCTUnwrap(stacked[top.token])
+        let bottomFrame = try XCTUnwrap(stacked[bottom.token])
+        XCTAssertEqual(topFrame.minX, raw.minX)
+        XCTAssertEqual(topFrame.maxX, raw.maxX)
+        XCTAssertEqual(bottomFrame.minX, raw.minX)
+        XCTAssertEqual(min(topFrame.minY, bottomFrame.minY), raw.minY)
+        XCTAssertEqual(max(topFrame.maxY, bottomFrame.maxY), raw.maxY)
+        XCTAssertEqual(
+            [topFrame.minY, bottomFrame.minY].max(), [topFrame.maxY, bottomFrame.maxY].min(),
+            "the shared inner edge is not moved"
+        )
+    }
+
     private func makePair(fit: SingleWindowFit? = nil) throws -> Fixture {
         let engine = NiriLayoutEngine()
         engine.singleWindowFit = fit ?? customFit

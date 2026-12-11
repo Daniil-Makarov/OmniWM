@@ -331,6 +331,7 @@ struct NodeActivationOptions {
                 monitor: monitor,
                 gap: gaps
             ),
+            borderlessWorkingFrame: layoutFrames.borderlessWorkingFrame,
             viewFrame: monitor.frame,
             scale: scale
         )

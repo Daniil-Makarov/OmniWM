@@ -198,6 +198,7 @@ extension NiriLayoutEngine {
         )
         cancelInteractiveResize(for: column, in: context.workspaceId)
         let effectiveHeight = column.toggleFullHeightSpec()
+        releaseSingleWindowOverrideAfterFullSpan(column, in: context.workspaceId)
         let newHeight = column.resolvedHeightPixels(
             effectiveHeight,
             availableSpan: context.workingFrame.height,
@@ -405,6 +406,20 @@ extension NiriLayoutEngine {
         }
     }
 
+    /// Leaving the full-primary-span state on the workspace's lone window hands it back
+    /// to the single-window fit instead of the span saved before the toggle, so a lone
+    /// window that was full stays full (only its border returns) rather than shrinking.
+    private func releaseSingleWindowOverrideAfterFullSpan(
+        _ column: NiriContainer,
+        in workspaceId: WorkspaceDescriptor.ID
+    ) {
+        guard !column.isFullWidth, !column.isFullHeight,
+              singleWindowLayoutContext(in: workspaceId)?.container === column
+        else { return }
+        column.hasManualSingleWindowWidthOverride = false
+        column.hasManualSingleWindowHeightOverride = false
+    }
+
     func toggleContainerFullPrimarySpan(
         _ column: NiriContainer,
         context: NiriInteractionContext,
@@ -429,6 +444,7 @@ extension NiriLayoutEngine {
 
         cancelInteractiveResize(for: column, in: context.workspaceId)
         let targetSpec = column.toggleFullWidthSpec()
+        releaseSingleWindowOverrideAfterFullSpan(column, in: context.workspaceId)
         let targetPixels = column.resolvedWidthPixels(
             targetSpec,
             availableSpan: context.workingFrame.width,

@@ -35,12 +35,17 @@ struct WorkingAreaContext {
     var fullscreenLayoutFrame: CGRect
     var viewFrame: CGRect
     var scale: CGFloat
+    /// `singleWindowFrame` (the monitor working frame) without the focus border's
+    /// clearance. Windows of a full-primary-span column (drawn borderless) extend their
+    /// outer edges from `singleWindowFrame` to this frame. Nil: no expansion.
+    var borderlessWorkingFrame: CGRect?
 
     init(
         workingFrame: CGRect,
         singleWindowFrame: CGRect? = nil,
         borderSafeFillFrame: CGRect? = nil,
         fullscreenLayoutFrame: CGRect? = nil,
+        borderlessWorkingFrame: CGRect? = nil,
         viewFrame: CGRect,
         scale: CGFloat
     ) {
@@ -48,6 +53,7 @@ struct WorkingAreaContext {
         self.singleWindowFrame = singleWindowFrame ?? workingFrame
         self.borderSafeFillFrame = borderSafeFillFrame ?? fullscreenLayoutFrame ?? workingFrame
         self.fullscreenLayoutFrame = fullscreenLayoutFrame ?? workingFrame
+        self.borderlessWorkingFrame = borderlessWorkingFrame
         self.viewFrame = viewFrame
         self.scale = scale
     }
