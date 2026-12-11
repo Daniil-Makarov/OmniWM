@@ -589,28 +589,17 @@ final class BorderSurfaceTests: XCTestCase {
     }
 
     @MainActor
-    func testFocusedFloatingWindowUsesTheFloatingBorderColor() throws {
+    func testFocusedFloatingWindowHasNoBorder() throws {
         let (controller, entry) = try reconcileFixture()
         let tiledColor = SettingsColor(red: 0.1, green: 0.4, blue: 0.9, alpha: 1)
-        let floating = SettingsColor(red: 1, green: 0.7, blue: 0.25, alpha: 1)
         controller.settings.borders.color = tiledColor
-        controller.settings.borders.floatingColor = floating
+        controller.settings.borders.floatingColor = SettingsColor(red: 1, green: 0.7, blue: 0.25, alpha: 1)
         let world = WorldView(controller: controller, liveBoundsProvider: { _ in self.frame })
         XCTAssertEqual(try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world)).config.color, tiledColor)
 
         XCTAssertTrue(controller.workspaceManager.setWindowMode(.floating, for: entry.token))
 
-        XCTAssertEqual(try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world)).config.color, floating)
-
-        let changed = SettingsColor(red: 0.6, green: 0.3, blue: 1, alpha: 1)
-        controller.settings.borders.floatingColor = changed
-        XCTAssertEqual(try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world)).config.color, changed)
-
-        let dark = SettingsColor(red: 0.2, green: 0.8, blue: 0.9, alpha: 1)
-        controller.settings.borders.floatingDarkColor = dark
-        controller.borderUsesDarkAppearance = true
-        XCTAssertEqual(try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world)).config.color, dark)
-        controller.borderUsesDarkAppearance = false
+        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
 
         XCTAssertTrue(controller.workspaceManager.setWindowMode(.tiling, for: entry.token))
 
