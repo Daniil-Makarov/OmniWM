@@ -253,10 +253,11 @@ extension BorderLayerPanel {
             baseColor: baseColor,
             scale: scale,
             cornerContour: cornerContour,
-            drawsSolidStroke: !usesNativeRim
+            drawsSolidStroke: !usesNativeRim || config.squareCorners
         )
         if usesNativeRim {
-            borderLayer.rimOpacity = config.gradient?.enabled == true || cornerContour != nil ? 0 : 1
+            let effectsDrawStroke = config.gradient?.enabled == true || cornerContour != nil || config.squareCorners
+            borderLayer.rimOpacity = effectsDrawStroke ? 0 : 1
         }
         CATransaction.commit()
     }

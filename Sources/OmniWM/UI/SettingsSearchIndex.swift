@@ -66,6 +66,7 @@ extension SettingsSearchIndex {
             tab: "borders",
             anchor: "Dark Mode Floating Window Border Color"
         ),
+        setting("Square Corners", section: .appearance, tab: "borders", anchor: "Square Corners"),
         setting("Gradient Border", section: .appearance, tab: "borders", anchor: "Gradient Border"),
         setting("Gradient Direction", section: .appearance, tab: "borders", anchor: "Gradient Direction"),
         setting("Gradient Start", section: .appearance, tab: "borders", anchor: "Gradient Start"),

@@ -52,6 +52,10 @@ final class BorderSettings {
         didSet { onChange?() }
     }
 
+    var squareCorners = BorderSettings.defaults.squareCorners ?? false {
+        didSet { onChange?() }
+    }
+
     var monitorOverrides: [MonitorBorderSettings] = [] {
         didSet { onChange?() }
     }
@@ -78,7 +82,8 @@ final class BorderSettings {
             floatingColor: floatingColor,
             floatingDarkColor: floatingDarkColor,
             aboveWindows: aboveWindows,
-            inactiveWindowDimming: inactiveWindowDimming
+            inactiveWindowDimming: inactiveWindowDimming,
+            squareCorners: squareCorners
         )
     }
 
@@ -96,6 +101,7 @@ final class BorderSettings {
         aboveWindows = values.aboveWindows ?? false
         inactiveWindowDimming = (values.inactiveWindowDimming ?? .default)
             .validated(keepingStrength: inactiveWindowDimming.strength)
+        squareCorners = values.squareCorners ?? false
     }
 
     private static func validatedWidth(_ width: Double) -> Double {

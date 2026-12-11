@@ -32,6 +32,7 @@ struct BorderConfig: Equatable {
     var glow: BorderGlow?
     var floatingColor: SettingsColor?
     var aboveWindows: Bool
+    var squareCorners: Bool
 
     init(
         enabled: Bool = false,
@@ -40,7 +41,8 @@ struct BorderConfig: Equatable {
         gradient: BorderGradient? = nil,
         glow: BorderGlow? = nil,
         floatingColor: SettingsColor? = nil,
-        aboveWindows: Bool = false
+        aboveWindows: Bool = false,
+        squareCorners: Bool = false
     ) {
         self.enabled = enabled
         self.width = width
@@ -49,6 +51,7 @@ struct BorderConfig: Equatable {
         self.glow = glow
         self.floatingColor = floatingColor
         self.aboveWindows = aboveWindows
+        self.squareCorners = squareCorners
     }
 
     @MainActor static func from(settings: SettingsStore, isDark: Bool) -> BorderConfig {
@@ -63,7 +66,8 @@ struct BorderConfig: Equatable {
                 dark: settings.borders.floatingDarkColor,
                 isDark: isDark
             ),
-            aboveWindows: settings.borders.aboveWindows
+            aboveWindows: settings.borders.aboveWindows,
+            squareCorners: settings.borders.squareCorners
         )
     }
 

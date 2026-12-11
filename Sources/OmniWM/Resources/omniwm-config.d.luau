@@ -138,6 +138,7 @@ export type OmniWMSettings = {
             enabled: boolean?,
             strength: number?,
         }?,
+        squareCorners: boolean?,
         width: number?,
     }?,
     clipboard: {
