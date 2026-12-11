@@ -140,6 +140,11 @@ extension NiriLayoutEngine {
                 motion: nil
             )
         }
+        defer {
+            expandFullPrimarySpanFramesIntoBorderClearance(
+                projectedColumns, area: context.area, frames: &result.frames
+            )
+        }
         if let single = singleWindowLayoutContext(in: workspaceId, excluding: excludedTokens) {
             layoutSingleWindow(
                 single, context: context, result: &result,
@@ -158,6 +163,31 @@ extension NiriLayoutEngine {
             ),
             result: &result
         )
+    }
+
+    /// A full-primary-span column draws no focus border, so its windows reclaim the
+    /// border clearance: every window edge lying on an edge of the monitor working
+    /// frame moves out to the matching edge of `borderlessWorkingFrame`. Inner edges
+    /// (between stacked windows) and edges of off-screen/animating frames are untouched.
+    func expandFullPrimarySpanFramesIntoBorderClearance(
+        _ columns: [NiriProjectedColumn],
+        area: WorkingAreaContext,
+        frames: inout [WindowToken: CGRect]
+    ) {
+        guard let outer = area.borderlessWorkingFrame else { return }
+        let inner = area.singleWindowFrame
+        let tolerance = 1 / max(1, area.scale)
+        for projected in columns where projected.column.isFullWidth || projected.column.isFullHeight {
+            for window in projected.windows {
+                guard let frame = frames[window.token] else { continue }
+                var minX = frame.minX, maxX = frame.maxX, minY = frame.minY, maxY = frame.maxY
+                if abs(minX - inner.minX) <= tolerance { minX = min(minX, outer.minX) }
+                if abs(maxX - inner.maxX) <= tolerance { maxX = max(maxX, outer.maxX) }
+                if abs(minY - inner.minY) <= tolerance { minY = min(minY, outer.minY) }
+                if abs(maxY - inner.maxY) <= tolerance { maxY = max(maxY, outer.maxY) }
+                frames[window.token] = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+            }
+        }
     }
 
     func prepareLayoutColumns(

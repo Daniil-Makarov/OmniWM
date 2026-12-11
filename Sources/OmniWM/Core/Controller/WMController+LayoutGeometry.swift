@@ -111,7 +111,8 @@ extension WMController {
             workingFrame: workingFrame,
             borderSafeFillFrame: borderSafeFillFrame,
             fullscreenLayoutFrame: fullscreenLayoutFrame,
-            roomGapLimits: roomed?.gapLimits ?? [:]
+            roomGapLimits: roomed?.gapLimits ?? [:],
+            borderlessWorkingFrame: rawWorkingFrame == workingFrame ? nil : rawWorkingFrame
         )
     }
 

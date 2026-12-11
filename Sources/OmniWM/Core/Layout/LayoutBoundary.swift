@@ -43,6 +43,7 @@ struct LayoutMonitorSnapshot {
     let borderSafeFillFrame: CGRect
     let fullscreenLayoutFrame: CGRect
     let roomGapLimits: [WorkspaceBarRoom.Edge: CGFloat]
+    let borderlessWorkingFrame: CGRect?
     let scale: CGFloat
     let orientation: Monitor.Orientation
 
@@ -55,6 +56,7 @@ struct LayoutMonitorSnapshot {
         borderSafeFillFrame: CGRect? = nil,
         fullscreenLayoutFrame: CGRect,
         roomGapLimits: [WorkspaceBarRoom.Edge: CGFloat] = [:],
+        borderlessWorkingFrame: CGRect? = nil,
         scale: CGFloat,
         orientation: Monitor.Orientation
     ) {
@@ -66,6 +68,7 @@ struct LayoutMonitorSnapshot {
         self.borderSafeFillFrame = borderSafeFillFrame ?? fullscreenLayoutFrame
         self.fullscreenLayoutFrame = fullscreenLayoutFrame
         self.roomGapLimits = roomGapLimits
+        self.borderlessWorkingFrame = borderlessWorkingFrame
         self.scale = scale
         self.orientation = orientation
     }

@@ -8,6 +8,9 @@ struct MonitorLayoutFrames {
     let borderSafeFillFrame: CGRect
     let fullscreenLayoutFrame: CGRect
     var roomGapLimits: [WorkspaceBarRoom.Edge: CGFloat] = [:]
+    /// The working frame without the focus border's clearance: where a borderless
+    /// (full-primary-span) window may extend to. Nil when it equals `workingFrame`.
+    var borderlessWorkingFrame: CGRect?
 }
 
 struct NiriInteractionGeometry {

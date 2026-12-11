@@ -343,6 +343,7 @@ extension NiriLayoutHandler {
             singleWindowFrame: snapshot.monitor.workingFrame,
             borderSafeFillFrame: snapshot.monitor.borderSafeFillFrame,
             fullscreenLayoutFrame: snapshot.fullscreenLayoutFrame,
+            borderlessWorkingFrame: snapshot.monitor.borderlessWorkingFrame,
             viewFrame: snapshot.monitor.frame,
             scale: snapshot.monitor.scale
         )
