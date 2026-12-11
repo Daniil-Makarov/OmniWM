@@ -45,6 +45,7 @@ enum SettingsFieldID: String, CaseIterable {
     case bordersInactiveWindowDimmingDirection = "borders.inactiveWindowDimming.direction"
     case bordersInactiveWindowDimmingEnabled = "borders.inactiveWindowDimming.enabled"
     case bordersInactiveWindowDimmingStrength = "borders.inactiveWindowDimming.strength"
+    case bordersSquareCorners = "borders.squareCorners"
     case bordersWidth = "borders.width"
     case clipboardHistoryEnabled = "clipboard.historyEnabled"
     case clipboardIgnoredTypes = "clipboard.ignoredTypes"

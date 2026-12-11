@@ -213,7 +213,8 @@ extension SettingsExport.Borders {
             floatingColor: nil,
             floatingDarkColor: nil,
             aboveWindows: false,
-            inactiveWindowDimming: .default
+            inactiveWindowDimming: .default,
+            squareCorners: false
         )
     }
 }

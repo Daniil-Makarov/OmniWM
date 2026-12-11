@@ -62,6 +62,13 @@ struct BorderSettingsTab: View {
                     )
                     .settingsField(.bordersFloatingDarkColor)
 
+                    Toggle("Square Corners", isOn: Bindable(settings.borders).squareCorners)
+                        .id("Square Corners")
+                        .settingsField(.bordersSquareCorners)
+                        .onChange(of: settings.borders.squareCorners) { _, _ in
+                            controller.borderSettingsChanged()
+                        }
+
                     Toggle("Gradient Border", isOn: gradientEnabledBinding)
                         .id("Gradient Border")
                         .settingsField(.bordersGradientEnabled)

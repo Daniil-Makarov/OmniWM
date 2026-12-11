@@ -59,7 +59,8 @@ extension BorderEffectLayers {
         if gradient != nil || cornerContour != nil || drawsSolidStroke {
             updateStroke(
                 gradient, geometry: geometry, cornerRadii: cornerRadii,
-                cornerContour: cornerContour, baseColor: baseColor
+                cornerContour: cornerContour, baseColor: baseColor,
+                squareCorners: config.squareCorners
             )
         } else {
             gradientStrokeLayer.isHidden = true
@@ -85,7 +86,8 @@ extension BorderEffectLayers {
                 cornerRadii: cornerRadii,
                 opacity: Self.component(glow.opacity),
                 scale: scale,
-                cornerContour: cornerContour
+                cornerContour: cornerContour,
+                squareCorners: config.squareCorners
             )
         } else {
             glowColorLayer.isHidden = true
@@ -101,14 +103,19 @@ extension BorderEffectLayers {
         geometry: BorderConfig.ResolvedGeometry,
         cornerRadii: WindowCornerRadii,
         cornerContour: WindowCornerContour?,
-        baseColor: CGColor
+        baseColor: CGColor,
+        squareCorners: Bool
     ) {
         let radii = cornerRadii.normalized(to: geometry.targetFrame.size)
         let ringFrame = geometry.targetFrame.insetBy(dx: -geometry.width, dy: -geometry.width)
         let outerRadii = radii == .zero ? .zero : radii.adding(geometry.width)
         let path = CGMutablePath()
+        // Square corners keep the inner edge on the window's own rounded contour, so the
+        // ring fills the corner instead of leaving the desktop visible behind it.
         path.addPath(
-            cornerContour?.path(in: geometry.targetFrame, outset: geometry.width)
+            squareCorners
+                ? Self.roundedRectPath(in: ringFrame, radii: .zero)
+                : cornerContour?.path(in: geometry.targetFrame, outset: geometry.width)
                 ?? Self.roundedRectPath(in: ringFrame, radii: outerRadii)
         )
         path.addPath(
@@ -139,7 +146,8 @@ extension BorderEffectLayers {
         cornerRadii: WindowCornerRadii,
         opacity: CGFloat,
         scale: CGFloat,
-        cornerContour: WindowCornerContour?
+        cornerContour: WindowCornerContour?,
+        squareCorners: Bool
     ) {
         let padding = geometry.surfacePadding
         let width = geometry.width
@@ -159,11 +167,11 @@ extension BorderEffectLayers {
             band.frame = bounds
             band.bounds = bounds
             band.contentsScale = effectiveScale
-            band.path = cornerContour?.path(in: geometry.targetFrame, outset: width + centerOffset)
-                ?? Self.roundedRectPath(
-                    in: ringFrame.insetBy(dx: -centerOffset, dy: -centerOffset),
-                    radii: radii.adding(width + centerOffset)
-                )
+            let bandFrame = ringFrame.insetBy(dx: -centerOffset, dy: -centerOffset)
+            band.path = squareCorners
+                ? Self.roundedRectPath(in: bandFrame, radii: .zero)
+                : cornerContour?.path(in: geometry.targetFrame, outset: width + centerOffset)
+                ?? Self.roundedRectPath(in: bandFrame, radii: radii.adding(width + centerOffset))
             band.lineWidth = bandWidth
             band.strokeColor = CGColor(gray: 1, alpha: alpha)
         }

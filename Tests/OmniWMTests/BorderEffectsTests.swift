@@ -160,6 +160,32 @@ final class BorderEffectsTests: XCTestCase {
         }
     }
 
+    func testSquareCornersSquareTheOuterEdgeAndKeepTheInnerEdgeOnTheWindowContour() throws {
+        for nativeRim in [true, false] {
+            let panel = try makePanel(nativeRim: nativeRim)
+            defer { panel.close() }
+            var config = config(gradient: false, glowOpacity: 0.6)
+            config.squareCorners = true
+            let geometry = geometry(width: 4, padding: 12)
+            let target = geometry.targetFrame
+            let ringFrame = target.insetBy(dx: -geometry.width, dy: -geometry.width)
+            panel.updateEffects(
+                geometry: geometry, cornerRadii: WindowCornerRadii(uniform: 9), config: config,
+                baseColor: BorderLayerPanel.cgColor(config.color), scale: 1
+            )
+
+            if nativeRim { XCTAssertEqual(panel.borderLayer.rimOpacity, 0) }
+            XCTAssertFalse(panel.gradientStrokeLayer.isHidden)
+            let path = try XCTUnwrap(panel.gradientRingMaskLayer.path)
+            XCTAssertTrue(path.contains(CGPoint(x: ringFrame.minX + 0.1, y: ringFrame.minY + 0.1), using: .evenOdd))
+            XCTAssertTrue(path.contains(CGPoint(x: target.minX + 1, y: target.minY + 1), using: .evenOdd))
+            XCTAssertFalse(path.contains(CGPoint(x: target.midX, y: target.midY), using: .evenOdd))
+            let band = try XCTUnwrap(panel.glowMaskLayer.sublayers?.first as? CAShapeLayer)
+            let bounds = try XCTUnwrap(band.path).boundingBoxOfPath
+            XCTAssertTrue(try XCTUnwrap(band.path).contains(CGPoint(x: bounds.minX + 0.1, y: bounds.minY + 0.1)))
+        }
+    }
+
     private func config(gradient: Bool, glowOpacity: Double) -> BorderConfig {
         let red = SettingsColor(red: 1, green: 0, blue: 0, alpha: 1)
         return BorderConfig(

@@ -201,6 +201,7 @@ struct SettingsExport: Equatable {
         var floatingDarkColor: SettingsColor?
         var aboveWindows: Bool?
         var inactiveWindowDimming: InactiveWindowDimming?
+        var squareCorners: Bool? = false
     }
 
     struct Gestures: Codable, Equatable {

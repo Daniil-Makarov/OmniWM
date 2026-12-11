@@ -416,6 +416,25 @@ final class BorderAppearanceTests: XCTestCase {
         XCTAssertFalse(settings.aboveWindows)
     }
 
+    @MainActor
+    func testSquareCornersRoundTripThroughLuauAndReachTheBorderConfig() throws {
+        var export = SettingsExport.defaults()
+        export.borders.squareCorners = true
+
+        let data = try SettingsLuauDocument.initialSource(export)
+
+        XCTAssertNotNil(try SettingsLuauFixture.fields(in: data)["borders"]?["squareCorners"])
+        let decoded = try SettingsLuauFixture.decode(data).borders
+        XCTAssertEqual(decoded.squareCorners, true)
+        let settings = BorderSettings()
+        settings.apply(decoded)
+        XCTAssertTrue(settings.squareCorners)
+        var missing = decoded
+        missing.squareCorners = nil
+        settings.apply(missing)
+        XCTAssertFalse(settings.squareCorners)
+    }
+
     func testFloatingColorClampsComponentsAndKeepsPreviousWhenInvalid() {
         let settings = BorderSettings()
         var export = SettingsExport.defaults().borders
