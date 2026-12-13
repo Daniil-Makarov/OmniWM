@@ -139,19 +139,21 @@ final class HostedChildPresentationTests: XCTestCase {
             liveQueries.append(id)
             return frame
         })
+        XCTAssertEqual(fixture.parent.mode, .tiling, "the tiled parent keeps the border that only a sheet suppresses")
         for entry in [fixture.parent, fixture.utility, fixture.external] {
             XCTAssertTrue(manager.setManagedFocus(entry.token, in: fixture.base.workspace))
+            guard entry.mode == .tiling else {
+                // Floating windows never get a focus border in this fork, whatever their role.
+                XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
+                continue
+            }
             let previous = DesiredBorderSurface(token: entry.token, frame: frame, config: config)
             XCTAssertEqual(SurfaceDerivation.deriveBorder(world: world)?.token, entry.token)
             XCTAssertEqual(SurfaceDerivation.deriveBorder(world: world)?.frame, frame)
             let animation = try XCTUnwrap(SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous))
             XCTAssertEqual(animation.token, entry.token)
             XCTAssertEqual(animation.config, config)
-            XCTAssertEqual(
-                animation.frame,
-                entry.mode == .floating
-                    ? fixture.base.management.manager.windows[entry.token]?.frame ?? frame : frame
-            )
+            XCTAssertEqual(animation.frame, frame)
         }
         liveQueries.removeAll()
         XCTAssertTrue(manager.setManagedFocus(sheet.token, in: fixture.base.workspace))

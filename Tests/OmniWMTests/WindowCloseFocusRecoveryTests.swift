@@ -207,7 +207,9 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         XCTAssertTrue(controller.workspaceManager.setManagedFocus(token, in: workspaceId, onMonitor: monitorId))
 
         let world = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
+        // This fork draws no focus border around floating windows, but the window still owns the border focus.
+        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
+        XCTAssertEqual(controller.workspaceManager.borderFocusToken, token)
         XCTAssertEqual(controller.workspaceManager.nativeManagedFocusToken, token)
         controller.surfaceReconciler.reconcileNow()
         XCTAssertNil(controller.surfaceReconciler.pendingReconcileScope)

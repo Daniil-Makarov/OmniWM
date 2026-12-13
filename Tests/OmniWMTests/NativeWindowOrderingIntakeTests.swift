@@ -338,13 +338,13 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.entry(for: token)?.observedState.isNativeWithdrawn, false)
     }
 
-    func testFocusedFloatingWindowBorderTracksNativeVisibilityBeforeFocusChanges() async throws {
+    func testFocusedWindowBorderTracksNativeVisibilityBeforeFocusChanges() async throws {
         let shown = info(orderedIn: true)
-        try await assertFocusedFloatingWindowBorderRecovers { _ in shown }
+        try await assertFocusedWindowBorderRecovers { _ in shown }
     }
 
     func testFocusedBorderHidesWhileWindowOrderingQueryIsPending() async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let manager = controller.workspaceManager
         let handler = controller.axEventHandler
@@ -382,23 +382,23 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
         XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
     }
 
-    func testFocusedFloatingWindowBorderRecoversWhenReopenVisibilityQueryThrows() async throws {
-        try await assertFocusedFloatingWindowBorderRecovers { _ in
+    func testFocusedWindowBorderRecoversWhenReopenVisibilityQueryThrows() async throws {
+        try await assertFocusedWindowBorderRecovers { _ in
             throw AXEventHandler.LifecycleQueryError.unavailable
         }
     }
 
-    func testFocusedFloatingWindowBorderRecoversWhenReopenVisibilityQueryReturnsNoWindow() async throws {
-        try await assertFocusedFloatingWindowBorderRecovers { _ in nil }
+    func testFocusedWindowBorderRecoversWhenReopenVisibilityQueryReturnsNoWindow() async throws {
+        try await assertFocusedWindowBorderRecovers { _ in nil }
     }
 
-    func testFocusedFloatingWindowBorderRecoversWhenReopenOrderingIsUnknown() async throws {
+    func testFocusedWindowBorderRecoversWhenReopenOrderingIsUnknown() async throws {
         let unknown = info(orderedIn: nil)
-        try await assertFocusedFloatingWindowBorderRecovers { _ in unknown }
+        try await assertFocusedWindowBorderRecovers { _ in unknown }
     }
 
     func testVisibilityRecheckPreservesQueuedOrderInEvidence() async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let handler = controller.axEventHandler
         let windowId = UInt32(token.windowId)
@@ -417,7 +417,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
     }
 
     func testNewerOrderOutCancelsBorderRecoveryWhenReopenSampleIsUnavailable() async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let handler = controller.axEventHandler
         let windowId = UInt32(token.windowId)
@@ -446,7 +446,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
     }
 
     private func assertNewerOrderOutKeepsBorderHidden(after event: CGSWindowEvent) async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let handler = controller.axEventHandler
         let windowId = UInt32(token.windowId)
@@ -493,7 +493,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
     }
 
     func testOrderedOutParentBorderStaysHiddenWhileExternalChildHasFocus() throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let manager = controller.workspaceManager
         let child = WindowToken(pid: token.pid, windowId: token.windowId + 1)
@@ -516,7 +516,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
         XCTAssertNil(SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous))
     }
 
-    private func focusedFloatingWindowController() throws -> WMController {
+    private func focusedTiledWindowController() throws -> WMController {
         let controller = WindowAdmissionTestSupport.controller()
         let manager = controller.workspaceManager
         let workspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
@@ -526,18 +526,18 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
             pid: token.pid,
             windowId: token.windowId,
             to: workspace,
-            mode: .floating
+            mode: .tiling
         )
-        manager.updateFloatingGeometry(frame: info(orderedIn: true).frame, for: token)
+        controller.axManager.confirmFrameWrite(for: token.windowId, frame: info(orderedIn: true).frame)
         controller.settings.borders.enabled = true
         XCTAssertTrue(manager.setManagedFocus(token, in: workspace))
         return controller
     }
 
-    private func assertFocusedFloatingWindowBorderRecovers(
+    private func assertFocusedWindowBorderRecovers(
         reopenQuery: @escaping @MainActor (UInt32) async throws -> WindowServerInfo?
     ) async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let manager = controller.workspaceManager
         let world = WorldView(controller: controller, liveBoundsProvider: { _ in nil })
@@ -606,7 +606,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
     }
 
     func testFocusLossRechecksAfterInFlightVisibilityQueryFails() async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let manager = controller.workspaceManager
         let handler = controller.axEventHandler
@@ -643,7 +643,7 @@ final class NativeWindowOrderingIntakeTests: XCTestCase {
     }
 
     func testFailedFocusLossRecheckIsNotRepeatedOnSessionChanges() async throws {
-        let controller = try focusedFloatingWindowController()
+        let controller = try focusedTiledWindowController()
         defer { cleanup(controller) }
         let handler = controller.axEventHandler
         handler.applyWindowVisibilityChanged(windowId: UInt32(token.windowId), windowInfo: info(orderedIn: false))
