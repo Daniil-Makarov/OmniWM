@@ -2516,7 +2516,12 @@ final class WindowCornerRadiiTests: XCTestCase {
     }
 
     @MainActor
-    private func borderFrameFixture() throws -> (controller: WMController, entry: WindowState) {
+    /// Floating by default, with its cached frame as the floating geometry. Tests that need a focus border use a
+    /// tile instead (this fork draws no focus border around floating windows), with the cached frame as its
+    /// confirmed write.
+    private func borderFrameFixture(
+        mode: TrackedWindowMode = .floating
+    ) throws -> (controller: WMController, entry: WindowState) {
         let controller = WindowAdmissionTestSupport.controller(prefix: "BorderSurfaceTests")
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
@@ -2527,10 +2532,14 @@ final class WindowCornerRadiiTests: XCTestCase {
             pid: token.pid,
             windowId: token.windowId,
             to: workspaceId,
-            mode: .floating
+            mode: mode
         )
         let cached = CGRect(x: 80, y: 90, width: 700, height: 500)
-        controller.workspaceManager.updateFloatingGeometry(frame: cached, for: token)
+        if mode == .floating {
+            controller.workspaceManager.updateFloatingGeometry(frame: cached, for: token)
+        } else {
+            controller.axManager.confirmFrameWrite(for: token.windowId, frame: cached)
+        }
         return (controller, try XCTUnwrap(controller.workspaceManager.entry(for: token)))
     }
 
@@ -2579,7 +2588,7 @@ final class WindowCornerRadiiTests: XCTestCase {
 
     @MainActor
     func testBorderTakesThePendingWriteDuringMotionAndLiveBoundsOnceMotionEnds() throws {
-        let fixture = try borderFrameFixture()
+        let fixture = try borderFrameFixture(mode: .tiling)
         fixture.controller.hasStartedServices = true
         XCTAssertTrue(fixture.controller.workspaceManager.setManagedFocus(
             fixture.entry.token,
@@ -2610,7 +2619,7 @@ final class WindowCornerRadiiTests: XCTestCase {
 
     @MainActor
     func testBorderIsMovingOnlyWhileItsWorkspaceHasMotion() throws {
-        let fixture = try borderFrameFixture()
+        let fixture = try borderFrameFixture(mode: .tiling)
         fixture.controller.hasStartedServices = true
         XCTAssertTrue(fixture.controller.workspaceManager.setManagedFocus(
             fixture.entry.token,
@@ -2676,14 +2685,14 @@ final class WindowCornerRadiiTests: XCTestCase {
     /// Animation keeps the cached frame during ticks but the completed derivation
     /// returns to live bounds.
     func testCompletedBorderDerivationReturnsToLiveBoundsAfterAnimation() throws {
-        let fixture = try borderFrameFixture()
+        let fixture = try borderFrameFixture(mode: .tiling)
         fixture.controller.hasStartedServices = true
         fixture.controller.settings.borders.enabled = true
         XCTAssertTrue(fixture.controller.workspaceManager.setManagedFocus(
             fixture.entry.token,
             in: fixture.entry.workspaceId
         ))
-        let cached = try XCTUnwrap(fixture.entry.floatingState?.lastFrame)
+        let cached = CGRect(x: 80, y: 90, width: 700, height: 500)
         let live = CGRect(x: 140, y: 150, width: 800, height: 500)
         let world = WorldView(controller: fixture.controller, liveBoundsProvider: { _ in live })
         let previous = DesiredBorderSurface(
