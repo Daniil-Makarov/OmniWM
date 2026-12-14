@@ -30,6 +30,17 @@ final class AppActivationFocusPolicyTests: XCTestCase {
         XCTAssertEqual(Set(fixture.focusRequests.values), [fixture.visibleToken])
     }
 
+    func testExternalActivationOfFloatingWindowSwitchesWorkspaceWhenNotFollowing() async throws {
+        let fixture = try await Fixture(backgroundMode: .floating)
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+
+        await fixture.activateBackgroundApp()
+
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.backgroundWorkspaceId)
+        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.backgroundToken)
+    }
+
     func testFollowsAppActivationDefaultsToTrueWhenMissingAndRoundTrips() throws {
         guard case let .record(focusFields)? = try SettingsLuauFixture.fields()["focus"] else {
             return XCTFail("Expected focus record")
@@ -56,7 +67,7 @@ private struct Fixture {
     let backgroundToken = WindowToken(pid: 520_111, windowId: 520_112)
     let focusRequests = FocusRequestRecorder()
 
-    init() async throws {
+    init(backgroundMode: TrackedWindowMode = .tiling) async throws {
         let focusRequests = focusRequests
         controller = WindowAdmissionTestSupport.controller(
             prefix: "OmniWMAppActivationFocusPolicyTests",
@@ -73,7 +84,13 @@ private struct Fixture {
         backgroundWorkspaceId = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
         _ = manager.focusWorkspace(id: visibleWorkspaceId)
         _ = WindowAdmissionTestSupport.track(visibleToken, in: visibleWorkspaceId, controller: controller)
-        _ = WindowAdmissionTestSupport.track(backgroundToken, in: backgroundWorkspaceId, controller: controller)
+        _ = manager.addWindow(
+            WindowAdmissionTestSupport.axRef(for: backgroundToken),
+            pid: backgroundToken.pid,
+            windowId: backgroundToken.windowId,
+            to: backgroundWorkspaceId,
+            mode: backgroundMode
+        )
         XCTAssertTrue(manager.confirmManagedFocus(
             visibleToken,
             in: visibleWorkspaceId,

@@ -239,12 +239,17 @@ extension AXEventHandler {
         }
     }
 
+    // Native activation of a window on a hidden workspace stays on the current workspace unless
+    // `focus.followsAppActivation` is on. A floating window always brings its workspace along: Cmd+Tab or
+    // the Dock picking it means the user wants that window, and it has no column to scroll to.
     func suppressesActivationOutsideVisibleWorkspaces(
         origin: ActivationCallOrigin,
-        isWorkspaceActive: Bool
+        isWorkspaceActive: Bool,
+        token: WindowToken
     ) -> Bool {
         guard !isWorkspaceActive, origin == .external, let controller else { return false }
-        return !controller.settings.focus.followsAppActivation
+        guard !controller.settings.focus.followsAppActivation else { return false }
+        return controller.workspaceManager.entry(for: token)?.mode != .floating
     }
 
     func restoreFocusAfterSuppressedActivation() {
