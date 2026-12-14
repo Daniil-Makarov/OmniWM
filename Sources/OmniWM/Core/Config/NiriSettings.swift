@@ -83,6 +83,10 @@ final class NiriSettings {
         didSet { onChange?() }
     }
 
+    var overlapOversizedWindows = NiriSettings.defaults.overlapOversizedWindows ?? false {
+        didSet { onChange?() }
+    }
+
     var showSharedEdgePreviewsUntracked: Bool {
         _showSharedEdgePreviews
     }
@@ -199,7 +203,8 @@ final class NiriSettings {
             keepSizesOnSettingsChange: keepSizesOnSettingsChange,
             keepStripEndsOnScreen: keepStripEndsOnScreen,
             showSharedEdgePreviews: showSharedEdgePreviews,
-            keepViewportMinVisible: keepViewportMinVisible
+            keepViewportMinVisible: keepViewportMinVisible,
+            overlapOversizedWindows: overlapOversizedWindows
         )
     }
 
@@ -237,6 +242,7 @@ final class NiriSettings {
         keepSizesOnSettingsChange = niri.keepSizesOnSettingsChange ?? baseline.keepSizesOnSettingsChange ?? false
         showSharedEdgePreviews = niri.showSharedEdgePreviews ?? baseline.showSharedEdgePreviews ?? false
         keepStripEndsOnScreen = niri.keepStripEndsOnScreen ?? baseline.keepStripEndsOnScreen ?? false
+        overlapOversizedWindows = niri.overlapOversizedWindows ?? baseline.overlapOversizedWindows ?? false
     }
 
     func settings(for monitor: Monitor) -> MonitorNiriSettings? {

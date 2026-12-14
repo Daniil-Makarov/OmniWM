@@ -54,6 +54,10 @@ final class NiriWindow: NiriNode {
 
     var deferredMinimumOrientation: Monitor.Orientation?
 
+    // The app's real minimum width while oversized windows overlap: the column ignores it and the
+    // window's frame widens past the column instead.
+    var overlapMinimumWidth: CGFloat?
+
     var resolvedHeight: CGFloat?
 
     var resolvedWidth: CGFloat?

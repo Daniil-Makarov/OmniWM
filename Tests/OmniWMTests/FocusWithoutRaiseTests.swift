@@ -102,6 +102,31 @@ final class FocusWithoutRaiseTests: XCTestCase {
         }
     }
 
+    func testHoverRaisesTileOverlappedByAnotherTileOnlyWithOverlapEnabled() throws {
+        for (overlapEnabled, overlapped) in [(true, true), (true, false), (false, true)] {
+            let fixture = try makeFixture(raiseOnMouseFocus: false)
+            fixture.controller.settings.niri.overlapOversizedWindows = overlapEnabled
+            let target = addWindow(
+                pid: 820_060, windowId: 820_160, to: fixture.workspaceId, controller: fixture.controller
+            )
+            _ = addWindow(pid: 820_061, windowId: 820_161, to: fixture.workspaceId, controller: fixture.controller)
+            fixture.recorder.coverage = overlapped
+
+            fixture.controller.focusWindow(target, origin: .focusFollowsMouse)
+
+            let raises = overlapEnabled && overlapped
+            XCTAssertEqual(
+                fixture.recorder.operations,
+                raises ? [.focus(target), .raise] : [.focus(target)],
+                "overlapEnabled=\(overlapEnabled), overlapped=\(overlapped)"
+            )
+            XCTAssertEqual(
+                fixture.recorder.coverageQueries.first?.candidates,
+                overlapEnabled ? [820_161] : nil
+            )
+        }
+    }
+
     func testCoverageCandidatesExcludeInactiveAndMinimizedFloats() throws {
         let fixture = try makeFixture(raiseOnMouseFocus: true)
         let target = addWindow(pid: 820_054, windowId: 820_154, to: fixture.workspaceId, controller: fixture.controller)

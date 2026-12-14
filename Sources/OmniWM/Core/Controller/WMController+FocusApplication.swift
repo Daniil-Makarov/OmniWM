@@ -10,8 +10,30 @@ extension WMController {
         entry: borrowing WindowState,
         request: ManagedFocusRequest? = nil
     ) -> Bool {
-        if origin == .focusFollowsMouse, !settings.focus.raiseOnMouseFocus { return false }
+        if origin == .focusFollowsMouse, !settings.focus.raiseOnMouseFocus,
+           !isTiledWindowOverlappedByTile(entry)
+        {
+            return false
+        }
         return !isTiledWindowCoveredByFloating(entry, request: request)
+    }
+
+    // With oversized windows overlapping, hovering a tile that another tile covers raises it even
+    // when mouse focus does not raise, so the window under the pointer is the one in front.
+    func isTiledWindowOverlappedByTile(_ entry: borrowing WindowState) -> Bool {
+        guard settings.niri.overlapOversizedWindows, entry.mode == .tiling,
+              let windowId = UInt32(exactly: entry.windowId)
+        else { return false }
+        var candidates: Set<UInt32> = []
+        for workspaceId in workspaceManager.visibleWorkspaceIds() {
+            workspaceManager.windowQueries.forEachWindow(in: workspaceId, mode: .tiling) { tiledEntry in
+                if let tiledId = UInt32(exactly: tiledEntry.windowId), tiledId != windowId {
+                    candidates.insert(tiledId)
+                }
+            }
+        }
+        guard !candidates.isEmpty else { return false }
+        return windowFocusOperations.hasOverlappingWindowsAbove(windowId, candidates, nil) == true
     }
 
     /// Floating windows stay above tiles: a tiled window that a visible floating window overlaps from
