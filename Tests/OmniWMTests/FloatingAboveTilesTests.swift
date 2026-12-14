@@ -7,11 +7,19 @@ import XCTest
 
 @MainActor
 final class FloatingAboveTilesTests: XCTestCase {
+    private enum Operation: Equatable {
+        case focus(WindowToken)
+        case raise(pid_t)
+    }
+
     private final class Recorder {
-        var raisedPIDs: [pid_t] = []
+        var operations: [Operation] = []
         var coveredWindowIds: Set<UInt32> = []
-        var coverageQueries: [(windowId: UInt32, candidates: Set<UInt32>)] = []
+        var frontmostPID: pid_t?
+        var mouseDown = false
         var pendingPasses: [@MainActor () -> Void] = []
+        var pendingContinuations: [@MainActor () -> Void] = []
+        var pendingTimeouts: [@MainActor () -> Void] = []
     }
 
     private struct Fixture {
@@ -20,110 +28,151 @@ final class FloatingAboveTilesTests: XCTestCase {
         let recorder: Recorder
     }
 
-    func testRaisesCoveredFloatingWindowsOfBackgroundAppsWithoutFocusing() throws {
+    func testCoveredFloatsExcludeTheTileAppUncoveredFloatsAndHiddenWorkspaces() throws {
         let fixture = try makeFixture()
-        let tile = addWindow(pid: 830_001, windowId: 830_101, fixture: fixture)
+        _ = addWindow(pid: 830_001, windowId: 830_101, fixture: fixture)
         let covered = addWindow(pid: 830_002, windowId: 830_102, fixture: fixture, mode: .floating)
         _ = addWindow(pid: 830_003, windowId: 830_103, fixture: fixture, mode: .floating)
-        fixture.recorder.coveredWindowIds = [UInt32(covered.windowId)]
-
-        fixture.controller.raiseFloatingWindowsCoveredByTiles()
-
-        XCTAssertEqual(fixture.recorder.raisedPIDs, [covered.pid])
-        XCTAssertEqual(Set(fixture.recorder.coverageQueries.map(\.windowId)), [830_102, 830_103])
-        XCTAssertTrue(fixture.recorder.coverageQueries.allSatisfy { $0.candidates == [UInt32(tile.windowId)] })
-    }
-
-    func testLeavesFloatingWindowsOfTheFrontmostAndRaisedTileAppsAlone() throws {
-        let fixture = try makeFixture(frontmostPID: 830_011)
-        _ = addWindow(pid: 830_012, windowId: 830_111, fixture: fixture)
-        let frontmostFloat = addWindow(pid: 830_011, windowId: 830_112, fixture: fixture, mode: .floating)
-        let tileAppFloat = addWindow(pid: 830_012, windowId: 830_113, fixture: fixture, mode: .floating)
-        let otherFloat = addWindow(pid: 830_013, windowId: 830_114, fixture: fixture, mode: .floating)
-        fixture.recorder.coveredWindowIds = Set([frontmostFloat, tileAppFloat, otherFloat].map { UInt32($0.windowId) })
-
-        fixture.controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: 830_012)
-        runPendingPasses(fixture)
-
-        XCTAssertEqual(fixture.recorder.raisedPIDs, [otherFloat.pid])
-    }
-
-    func testSchedulingCoalescesIntoOnePass() throws {
-        let fixture = try makeFixture()
-        _ = addWindow(pid: 830_021, windowId: 830_121, fixture: fixture)
-        let float = addWindow(pid: 830_022, windowId: 830_122, fixture: fixture, mode: .floating)
-        fixture.recorder.coveredWindowIds = [UInt32(float.windowId)]
-
-        fixture.controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: 830_021)
-        fixture.controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: 830_021)
-        XCTAssertEqual(fixture.recorder.pendingPasses.count, 1)
-        runPendingPasses(fixture)
-
-        XCTAssertEqual(fixture.recorder.raisedPIDs, [float.pid])
-        fixture.controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: 830_022)
-        runPendingPasses(fixture)
-        XCTAssertEqual(fixture.recorder.raisedPIDs, [float.pid], "the raised tile's app keeps its own floats")
-    }
-
-    func testRaisesRearmostFloatingWindowFirst() throws {
-        let fixture = try makeFixture()
-        _ = addWindow(pid: 830_031, windowId: 830_131, fixture: fixture)
-        let front = addWindow(pid: 830_032, windowId: 830_132, fixture: fixture, mode: .floating)
-        let back = addWindow(pid: 830_033, windowId: 830_133, fixture: fixture, mode: .floating)
-        fixture.recorder.coveredWindowIds = [UInt32(front.windowId), UInt32(back.windowId)]
-        fixture.controller.floatingAboveTiles.windowRanksFrontToBack = { [830_131: 0, 830_132: 1, 830_133: 2] }
-
-        fixture.controller.raiseFloatingWindowsCoveredByTiles()
-
-        XCTAssertEqual(fixture.recorder.raisedPIDs, [back.pid, front.pid])
-    }
-
-    func testSkipsFloatingWindowsOnHiddenWorkspacesAndWithoutTiles() throws {
-        let fixture = try makeFixture()
+        let tileAppFloat = addWindow(pid: 830_001, windowId: 830_104, fixture: fixture, mode: .floating)
         let hiddenWorkspace = try XCTUnwrap(fixture.controller.workspaceManager.workspaceId(
             for: "2",
             createIfMissing: true
         ))
-        let float = addWindow(pid: 830_041, windowId: 830_141, fixture: fixture, mode: .floating)
-        fixture.recorder.coveredWindowIds = [UInt32(float.windowId)]
-
-        fixture.controller.raiseFloatingWindowsCoveredByTiles()
-        XCTAssertTrue(fixture.recorder.coverageQueries.isEmpty, "no tile on a visible workspace")
-
-        _ = fixture.controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(830_042), windowId: 830_142),
-            pid: 830_042,
-            windowId: 830_142,
-            to: hiddenWorkspace
+        let hiddenFloat = fixture.controller.workspaceManager.addWindow(
+            AXWindowRef(element: AXUIElementCreateApplication(830_005), windowId: 830_105),
+            pid: 830_005,
+            windowId: 830_105,
+            to: hiddenWorkspace,
+            mode: .floating
         )
-        fixture.controller.raiseFloatingWindowsCoveredByTiles()
-        XCTAssertTrue(fixture.recorder.raisedPIDs.isEmpty)
+        fixture.recorder.coveredWindowIds = Set([covered, tileAppFloat, hiddenFloat].map { UInt32($0.windowId) })
+
+        XCTAssertEqual(fixture.controller.floatingWindowsCoveredByTiles(excludingPID: 830_001), [covered])
     }
 
-    private func makeFixture(frontmostPID: pid_t? = nil) throws -> Fixture {
+    func testRaisesCoveredFloatThenRefocusesTheTileWithoutRaisingIt() throws {
+        let fixture = try makeFixture()
+        let tile = addWindow(pid: 830_011, windowId: 830_111, fixture: fixture)
+        let float = addWindow(pid: 830_012, windowId: 830_112, fixture: fixture, mode: .floating)
+        focusTile(tile, fixture: fixture)
+        fixture.recorder.coveredWindowIds = [UInt32(float.windowId), UInt32(tile.windowId)]
+
+        fixture.controller.scheduleFloatingWindowsAboveTiles()
+        runAll(\.pendingPasses, fixture)
+
+        XCTAssertEqual(fixture.recorder.operations, [.focus(float), .raise(float.pid)])
+        XCTAssertTrue(fixture.controller.floatingAboveTiles.isRestacking)
+
+        fixture.controller.scheduleFloatingWindowsAboveTiles()
+        XCTAssertTrue(fixture.recorder.pendingPasses.isEmpty, "no new pass while the plan runs")
+
+        confirm(float, fixture: fixture)
+        runAll(\.pendingContinuations, fixture)
+
+        XCTAssertEqual(fixture.recorder.operations, [.focus(float), .raise(float.pid), .focus(tile)])
+
+        confirm(tile, fixture: fixture)
+        runAll(\.pendingContinuations, fixture)
+        XCTAssertFalse(fixture.controller.floatingAboveTiles.isRestacking)
+    }
+
+    func testWaitsForTheMouseButtonAndSkipsWhenNothingIsCovered() throws {
+        let fixture = try makeFixture()
+        let tile = addWindow(pid: 830_021, windowId: 830_121, fixture: fixture)
+        let float = addWindow(pid: 830_022, windowId: 830_122, fixture: fixture, mode: .floating)
+        focusTile(tile, fixture: fixture)
+
+        fixture.recorder.mouseDown = true
+        fixture.controller.scheduleFloatingWindowsAboveTiles()
+        runAll(\.pendingPasses, fixture)
+        XCTAssertEqual(fixture.recorder.pendingPasses.count, 1, "the pass waits for the button release")
+        XCTAssertTrue(fixture.recorder.operations.isEmpty)
+
+        fixture.recorder.mouseDown = false
+        runAll(\.pendingPasses, fixture)
+        XCTAssertTrue(fixture.recorder.operations.isEmpty, "an uncovered float stays put")
+        XCTAssertFalse(fixture.controller.floatingAboveTiles.isRestacking)
+        _ = float
+    }
+
+    func testAppActivationStartsAPassThatWaitsForFocusToSettleOnATile() throws {
+        let fixture = try makeFixture()
+        let tile = addWindow(pid: 830_041, windowId: 830_141, fixture: fixture)
+        let float = addWindow(pid: 830_042, windowId: 830_142, fixture: fixture, mode: .floating)
+        fixture.recorder.coveredWindowIds = [UInt32(float.windowId), UInt32(tile.windowId)]
+        XCTAssertTrue(fixture.controller.workspaceManager.confirmManagedFocus(
+            tile,
+            in: fixture.workspaceId,
+            activateWorkspaceOnMonitor: false
+        ))
+        fixture.recorder.frontmostPID = float.pid
+
+        fixture.controller.floatingAboveTiles.noteAppActivation(pid: tile.pid, source: .workspaceDidActivateApplication)
+        runAll(\.pendingPasses, fixture)
+        XCTAssertEqual(fixture.recorder.pendingPasses.count, 1, "the tile's app is not frontmost yet")
+        XCTAssertTrue(fixture.recorder.operations.isEmpty)
+
+        fixture.recorder.frontmostPID = tile.pid
+        runAll(\.pendingPasses, fixture)
+        XCTAssertEqual(fixture.recorder.operations, [.focus(float), .raise(float.pid)])
+    }
+
+    func testPassEndsWithoutRetriesWhenAFloatingWindowHasFocus() throws {
+        let fixture = try makeFixture()
+        _ = addWindow(pid: 830_051, windowId: 830_151, fixture: fixture)
+        let float = addWindow(pid: 830_052, windowId: 830_152, fixture: fixture, mode: .floating)
+        focusTile(float, fixture: fixture)
+        fixture.recorder.coveredWindowIds = [UInt32(float.windowId)]
+
+        fixture.controller.scheduleFloatingWindowsAboveTiles()
+        runAll(\.pendingPasses, fixture)
+
+        XCTAssertTrue(fixture.recorder.pendingPasses.isEmpty)
+        XCTAssertTrue(fixture.recorder.operations.isEmpty)
+    }
+
+    func testStalledStepReturnsFocusToTheTile() throws {
+        let fixture = try makeFixture()
+        let tile = addWindow(pid: 830_031, windowId: 830_131, fixture: fixture)
+        let float = addWindow(pid: 830_032, windowId: 830_132, fixture: fixture, mode: .floating)
+        focusTile(tile, fixture: fixture)
+        fixture.recorder.coveredWindowIds = [UInt32(float.windowId), UInt32(tile.windowId)]
+
+        fixture.controller.scheduleFloatingWindowsAboveTiles()
+        runAll(\.pendingPasses, fixture)
+        runAll(\.pendingTimeouts, fixture)
+
+        XCTAssertFalse(fixture.controller.floatingAboveTiles.isRestacking)
+        XCTAssertEqual(fixture.recorder.operations.last, .focus(tile))
+    }
+
+    private func makeFixture() throws -> Fixture {
         let recorder = Recorder()
         let controller = WindowAdmissionTestSupport.controller(
             prefix: "OmniWMFloatingAboveTilesTests",
             windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in XCTFail("raising a float must not activate its app") },
-                focusSpecificWindow: { _, _, _ in XCTFail("raising a float must not focus it") },
+                activateApp: { _ in },
+                focusSpecificWindow: { pid, windowId, _ in
+                    recorder.operations.append(.focus(WindowToken(pid: pid, windowId: Int(windowId))))
+                },
                 raiseWindow: { element in
                     var pid: pid_t = 0
                     AXUIElementGetPid(element, &pid)
-                    recorder.raisedPIDs.append(pid)
+                    recorder.operations.append(.raise(pid))
                 },
-                hasOverlappingWindowsAbove: { windowId, candidates, _ in
-                    recorder.coverageQueries.append((windowId, candidates))
-                    return recorder.coveredWindowIds.contains(windowId)
-                }
+                hasOverlappingWindowsAbove: { windowId, _, _ in recorder.coveredWindowIds.contains(windowId) }
             )
         )
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.hasStartedServices = true
-        controller.axEventHandler.frontmostApplicationPIDProvider = { frontmostPID }
-        controller.floatingAboveTiles.windowRanksFrontToBack = { [:] }
-        controller.floatingAboveTiles.schedule = { recorder.pendingPasses.append($0) }
+        controller.axEventHandler.frontmostApplicationPIDProvider = { recorder.frontmostPID }
+        let restack = controller.floatingAboveTiles
+        restack.windowRanksFrontToBack = { [:] }
+        restack.isLeftMouseButtonDown = { recorder.mouseDown }
+        restack.schedulePass = { recorder.pendingPasses.append($0) }
+        restack.scheduleContinuation = { recorder.pendingContinuations.append($0) }
+        restack.scheduleStepTimeout = { recorder.pendingTimeouts.append($0) }
         addTeardownBlock { @MainActor in controller.hasStartedServices = false }
         return Fixture(controller: controller, workspaceId: workspaceId, recorder: recorder)
     }
@@ -143,9 +192,33 @@ final class FloatingAboveTilesTests: XCTestCase {
         )
     }
 
-    private func runPendingPasses(_ fixture: Fixture) {
-        let passes = fixture.recorder.pendingPasses
-        fixture.recorder.pendingPasses.removeAll()
-        passes.forEach { $0() }
+    private func focusTile(_ tile: WindowToken, fixture: Fixture) {
+        XCTAssertTrue(fixture.controller.workspaceManager.confirmManagedFocus(
+            tile,
+            in: fixture.workspaceId,
+            activateWorkspaceOnMonitor: false
+        ))
+        fixture.recorder.frontmostPID = tile.pid
+    }
+
+    private func confirm(_ token: WindowToken, fixture: Fixture) {
+        fixture.recorder.frontmostPID = token.pid
+        guard let request = fixture.controller.intentLedger.confirmManagedRequest(
+            token: token,
+            source: .workspaceDidActivateApplication
+        ) else {
+            return XCTFail("expected a pending focus request for \(token)")
+        }
+        fixture.controller.floatingAboveTiles.noteAppActivation(
+            pid: token.pid,
+            source: .workspaceDidActivateApplication
+        )
+        fixture.controller.floatingAboveTiles.continuePlan(after: request)
+    }
+
+    private func runAll(_ queue: ReferenceWritableKeyPath<Recorder, [@MainActor () -> Void]>, _ fixture: Fixture) {
+        let work = fixture.recorder[keyPath: queue]
+        fixture.recorder[keyPath: queue] = []
+        work.forEach { $0() }
     }
 }

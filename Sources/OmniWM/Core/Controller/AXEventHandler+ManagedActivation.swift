@@ -355,9 +355,6 @@ extension AXEventHandler {
     ) {
         let entry = observation.entry
         controller.surfaceReconciler.noteRestackOccurred()
-        if entry.mode == .tiling {
-            controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: entry.pid)
-        }
         if observation.shouldActivateWorkspace, observation.shouldConfirmRequest {
             controller.syncMonitorsToNiriEngine()
             controller.layoutRefreshController.commitWorkspaceTransition(reason: .appActivationTransition)
@@ -376,8 +373,10 @@ extension AXEventHandler {
         }
         let stacking = controller.scratchpadStacking
         stacking.noteScratchpadStackingAppActivation(pid: entry.pid, source: observation.source)
+        controller.floatingAboveTiles.noteAppActivation(pid: entry.pid, source: observation.source)
         if let confirmedRequest {
             stacking.continueScratchpadStacking(after: confirmedRequest)
+            controller.floatingAboveTiles.continuePlan(after: confirmedRequest)
         }
     }
 

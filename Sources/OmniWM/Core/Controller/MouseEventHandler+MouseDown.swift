@@ -106,7 +106,7 @@ extension MouseEventHandler {
         if let token = focusIntentToken {
             controller.axEventHandler.noteMouseFocusIntent(token: token)
             if controller.workspaceManager.entry(for: token)?.mode == .tiling {
-                controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: token.pid)
+                controller.scheduleFloatingWindowsAboveTiles()
             }
         } else {
             controller.axEventHandler.noteUnmanagedPointerClick()

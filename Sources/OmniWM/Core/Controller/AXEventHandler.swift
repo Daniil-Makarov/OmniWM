@@ -271,6 +271,7 @@ extension AXEventHandler {
     ) -> UInt64 {
         recordNiriCreateFocusTrace(.init(kind: .activationSourceObserved(pid: pid, source: source)))
         controller.scratchpadStacking.noteScratchpadStackingAppActivation(pid: pid, source: source)
+        controller.floatingAboveTiles.noteAppActivation(pid: pid, source: source)
         if let causalGeneration { return causalGeneration }
         let repeatsActivation = activatingTabAnchor?.activatingPID == pid
             && controller.workspaceManager.nativeFocusOwner == .external(pid: pid, windowId: nil)

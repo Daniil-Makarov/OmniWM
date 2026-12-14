@@ -6,48 +6,200 @@ import Foundation
 
 // Floating windows stay above tiles. macOS raises a tile on its own when the user clicks it, Cmd+Tabs to its app
 // or picks it in the Dock, and OmniWM cannot stop that. Shortly afterwards every visible floating window that a
-// tile now overlaps from above is raised back over the tiles with AXRaise, which reorders the window without
-// activating its app, so focus stays on the tile.
+// tile now overlaps from above is brought back over the tiles.
 //
-// A floating window of the raised tile's app or of the frontmost app is left where the app put it: raising it
-// would make it the app's main window and take keyboard focus from the tile the user just picked.
+// WindowServer refuses to order another process's window, and AXRaise of a background app's window does not lift
+// it over the frontmost app, so a floating window can only come back on top through its app: it is focused with a
+// raise, as a pointer hover would focus it, and focus then returns to the tile without a raise, which leaves the
+// floating window above. Each step waits for the activation to be confirmed before the next one starts.
+//
+// A floating window of the focused tile's app is left where the app put it, and nothing happens while the mouse
+// button is held, so a click or a drag on the tile is never interrupted.
 @MainActor
-final class FloatingAboveTilesPass {
-    // Waits for macOS to finish raising the tile the user picked before floating windows go back above it.
-    var schedule: (@escaping @MainActor () -> Void) -> Void = { pass in
+final class FloatingAboveTilesController {
+    enum FocusSettlement: Equatable {
+        case unsettled
+        case elsewhere
+        case tile(WindowToken)
+    }
+
+    private struct Plan {
+        let id: UInt64
+        let steps: [WindowToken]
+        var nextStep = 0
+        var pendingToken: WindowToken?
+        var pendingRequestId: IntentID?
+        var pendingActivationObserved = false
+        var continuationScheduled = false
+    }
+
+    private weak var controller: WMController?
+    private var isPassScheduled = false
+    private var plan: Plan?
+    private var generation: UInt64 = 0
+
+    var schedulePass: (@escaping @MainActor () -> Void) -> Void = { pass in
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(80)) {
             MainActor.assumeIsolated { pass() }
         }
     }
 
+    var scheduleContinuation: (@escaping @MainActor () -> Void) -> Void = { continuation in
+        Task { @MainActor in
+            await Task.yield()
+            continuation()
+        }
+    }
+
+    var scheduleStepTimeout: (@escaping @MainActor () -> Void) -> Void = { timeout in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(600)) {
+            MainActor.assumeIsolated { timeout() }
+        }
+    }
+
+    var isLeftMouseButtonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
     var windowRanksFrontToBack: () -> [UInt32: Int] = { SkyLight.shared.onScreenWindowRanksFrontToBack() }
 
-    private var isScheduled = false
-    private var excludedPIDs: Set<pid_t> = []
+    var isRestacking: Bool {
+        plan != nil
+    }
 
-    func request(excluding pid: pid_t, run: @escaping @MainActor (Set<pid_t>) -> Void) {
-        excludedPIDs.insert(pid)
-        guard !isScheduled else { return }
-        isScheduled = true
-        schedule { [weak self] in
+    init(controller: WMController) {
+        self.controller = controller
+    }
+
+    func requestPass(settleAttempts: Int = 6) {
+        guard plan == nil, !isPassScheduled else { return }
+        isPassScheduled = true
+        schedulePass { [weak self] in
             guard let self else { return }
-            let excludedPIDs = excludedPIDs
-            isScheduled = false
-            self.excludedPIDs = []
-            run(excludedPIDs)
+            isPassScheduled = false
+            if isLeftMouseButtonDown() {
+                requestPass(settleAttempts: settleAttempts)
+            } else if !startPlanIfNeeded(), settleAttempts > 0 {
+                requestPass(settleAttempts: settleAttempts - 1)
+            }
         }
+    }
+
+    // Returns false while focus is still on its way, so the pass looks again a little later.
+    @discardableResult
+    func startPlanIfNeeded() -> Bool {
+        guard let controller, plan == nil else { return true }
+        let tile: WindowToken
+        switch controller.floatingRestackFocusSettlement() {
+        case .unsettled: return false
+        case .elsewhere: return true
+        case let .tile(token): tile = token
+        }
+        let floats = controller.floatingWindowsCoveredByTiles(excludingPID: tile.pid)
+        guard !floats.isEmpty else { return true }
+        generation &+= 1
+        plan = Plan(id: generation, steps: orderedBackToFront(floats) + [tile])
+        advance(planId: generation)
+        return true
+    }
+
+    func noteAppActivation(pid: pid_t, source: ActivationEventSource) {
+        guard var plan else {
+            requestPass()
+            return
+        }
+        guard plan.pendingToken?.pid == pid else { return }
+        if source == .workspaceDidActivateApplication {
+            plan.pendingActivationObserved = true
+            self.plan = plan
+        }
+        continueIfReady(planId: plan.id)
+    }
+
+    func continuePlan(after request: ManagedFocusRequest) {
+        guard let plan, plan.pendingRequestId == request.requestId, plan.pendingToken == request.token else { return }
+        continueIfReady(planId: plan.id)
+    }
+
+    private func advance(planId: UInt64) {
+        guard let controller, var plan, plan.id == planId else { return }
+        while plan.nextStep < plan.steps.count {
+            let token = plan.steps[plan.nextStep]
+            plan.nextStep += 1
+            let isFloatStep = plan.nextStep < plan.steps.count
+            guard controller.workspaceManager.entry(for: token) != nil,
+                  let request = controller.focusWindow(token, origin: .pointerHover, raisesWindow: isFloatStep)
+            else { continue }
+            plan.pendingToken = token
+            plan.pendingRequestId = request.requestId
+            plan.pendingActivationObserved = controller.axEventHandler.frontmostApplicationPIDProvider() == token.pid
+            plan.continuationScheduled = false
+            self.plan = plan
+            scheduleStepTimeout { [weak self] in
+                self?.abandonStalledPlan(planId: planId, requestId: request.requestId)
+            }
+            return
+        }
+        self.plan = nil
+    }
+
+    private func abandonStalledPlan(planId: UInt64, requestId: IntentID) {
+        guard let stalled = plan, stalled.id == planId, stalled.pendingRequestId == requestId else { return }
+        plan = nil
+        guard let controller, let tile = stalled.steps.last, stalled.pendingToken != tile,
+              controller.workspaceManager.entry(for: tile) != nil
+        else { return }
+        controller.focusWindow(tile, origin: .pointerHover, raisesWindow: false)
+    }
+
+    private func continueIfReady(planId: UInt64) {
+        guard let controller, var plan, plan.id == planId,
+              !plan.continuationScheduled,
+              plan.pendingActivationObserved,
+              let pendingToken = plan.pendingToken,
+              let requestId = plan.pendingRequestId,
+              controller.intentLedger.intent(id: requestId)?.phase == .confirmed,
+              controller.axEventHandler.frontmostApplicationPIDProvider() == pendingToken.pid
+        else { return }
+        plan.continuationScheduled = true
+        self.plan = plan
+        scheduleContinuation { [weak self] in
+            guard let self, var current = self.plan, current.id == planId, current.pendingRequestId == requestId
+            else { return }
+            current.pendingToken = nil
+            current.pendingRequestId = nil
+            self.plan = current
+            advance(planId: planId)
+        }
+    }
+
+    private func orderedBackToFront(_ tokens: [WindowToken]) -> [WindowToken] {
+        guard tokens.count > 1 else { return tokens }
+        let ranks = windowRanksFrontToBack()
+        return tokens.enumerated().sorted { lhs, rhs in
+            let lhsRank = UInt32(exactly: lhs.element.windowId).flatMap { ranks[$0] } ?? Int.max
+            let rhsRank = UInt32(exactly: rhs.element.windowId).flatMap { ranks[$0] } ?? Int.max
+            return lhsRank == rhsRank ? lhs.offset < rhs.offset : lhsRank > rhsRank
+        }.map(\.element)
     }
 }
 
 extension WMController {
-    func scheduleFloatingWindowsAboveTiles(raisedTilePID pid: pid_t) {
-        floatingAboveTiles.request(excluding: pid) { [weak self] excludedPIDs in
-            self?.raiseFloatingWindowsCoveredByTiles(excludingPIDs: excludedPIDs)
-        }
+    func scheduleFloatingWindowsAboveTiles() {
+        floatingAboveTiles.requestPass()
     }
 
-    func raiseFloatingWindowsCoveredByTiles(excludingPIDs: Set<pid_t> = []) {
-        guard hasStartedServices, !isLockScreenActive, !isFrontmostAppLockScreen() else { return }
+    func floatingRestackFocusSettlement() -> FloatingAboveTilesController.FocusSettlement {
+        guard hasStartedServices, !isLockScreenActive, !isFrontmostAppLockScreen() else { return .elsewhere }
+        guard intentLedger.activeManagedRequest == nil,
+              let token = workspaceManager.nativeManagedFocusToken,
+              axEventHandler.frontmostApplicationPIDProvider() == token.pid
+        else { return .unsettled }
+        guard let entry = workspaceManager.entry(for: token),
+              entry.mode == .tiling,
+              workspaceManager.visibleWorkspaceIds().contains(entry.workspaceId)
+        else { return .elsewhere }
+        return .tile(token)
+    }
+
+    func floatingWindowsCoveredByTiles(excludingPID excludedPID: pid_t) -> [WindowToken] {
         let manager = workspaceManager
         var tileIds: Set<UInt32> = []
         var floatingEntries: [WindowState] = []
@@ -59,35 +211,13 @@ extension WMController {
                 manager.isFloatingWindowDisplayable($0)
             }
         }
-        guard !tileIds.isEmpty, !floatingEntries.isEmpty else { return }
-
-        var excludedPIDs = excludingPIDs
-        if let frontmostPID = axEventHandler.frontmostApplicationPIDProvider() { excludedPIDs.insert(frontmostPID) }
-        let covered = floatingEntries.filter { entry in
-            guard !excludedPIDs.contains(entry.pid),
-                  entry.axRef != nil,
+        guard !tileIds.isEmpty else { return [] }
+        return floatingEntries.filter { entry in
+            guard entry.pid != excludedPID,
                   !manager.isAppHidden(pid: entry.pid),
                   let windowId = UInt32(exactly: entry.windowId)
             else { return false }
             return windowFocusOperations.hasOverlappingWindowsAbove(windowId, tileIds, nil) == true
-        }
-        guard !covered.isEmpty else { return }
-
-        for entry in orderedBackToFront(covered) {
-            guard let axRef = entry.axRef else { continue }
-            windowFocusOperations.raiseWindow(axRef.element)
-        }
-        surfaceReconciler.noteRestackOccurred()
-    }
-
-    // Raising the rearmost window first keeps the floating windows in the order they had among themselves.
-    private func orderedBackToFront(_ entries: [WindowState]) -> [WindowState] {
-        guard entries.count > 1 else { return entries }
-        let ranks = floatingAboveTiles.windowRanksFrontToBack()
-        return entries.enumerated().sorted { lhs, rhs in
-            let lhsRank = UInt32(exactly: lhs.element.windowId).flatMap { ranks[$0] } ?? Int.max
-            let rhsRank = UInt32(exactly: rhs.element.windowId).flatMap { ranks[$0] } ?? Int.max
-            return lhsRank == rhsRank ? lhs.offset < rhs.offset : lhsRank > rhsRank
-        }.map(\.element)
+        }.map(\.token)
     }
 }
