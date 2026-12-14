@@ -168,7 +168,16 @@ extension AXEventHandler {
 
 extension AXEventHandler {
     func noteUnmanagedPointerClick() {
-        recentUnmanagedPointerClickExpiresAt = Date().addingTimeInterval(Self.mouseFocusIntentDuration)
+        let now = Date()
+        recentUnmanagedPointerClickExpiresAt = now.addingTimeInterval(Self.mouseFocusIntentDuration)
+        userActivationClickExpiresAt = now.addingTimeInterval(Self.userActivationClickDuration)
+    }
+
+    // A click outside managed windows (the Dock, a notification banner, the menu bar) shortly before an app
+    // activates means the user asked for that app, so its window brings its workspace along.
+    var hasRecentUserActivationClick: Bool {
+        guard let expiresAt = userActivationClickExpiresAt else { return false }
+        return expiresAt > Date()
     }
 
     func suppressesMouseWarp(for token: WindowToken) -> Bool {
