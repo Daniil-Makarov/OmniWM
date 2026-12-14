@@ -109,7 +109,7 @@ final class WMController {
         }
     }
 
-    @ObservationIgnored let floatingAboveTiles = FloatingAboveTilesPass()
+    @ObservationIgnored private(set) lazy var floatingAboveTiles = FloatingAboveTilesController(controller: self)
     @ObservationIgnored private(set) lazy var eventInterpreter = EventInterpreter(controller: self)
     let focusPolicyEngine: FocusPolicyEngine
     let windowRuleEngine = WindowRuleEngine()
