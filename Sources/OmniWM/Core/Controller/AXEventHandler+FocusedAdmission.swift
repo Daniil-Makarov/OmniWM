@@ -309,7 +309,8 @@ extension AXEventHandler {
     ) {
         if !suppressesActivationOutsideVisibleWorkspaces(
             origin: activation.origin,
-            isWorkspaceActive: isWorkspaceActive
+            isWorkspaceActive: isWorkspaceActive,
+            token: entry.token
         ),
             shouldHonorObservedFocusOverPendingRequest(
                 observedToken: entry.token,
@@ -357,7 +358,8 @@ extension AXEventHandler {
         }
         if suppressesActivationOutsideVisibleWorkspaces(
             origin: activation.origin,
-            isWorkspaceActive: isWorkspaceActive
+            isWorkspaceActive: isWorkspaceActive,
+            token: entry.token
         ) {
             restoreFocusAfterSuppressedActivation()
             return false
