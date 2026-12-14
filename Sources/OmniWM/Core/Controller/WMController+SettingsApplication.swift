@@ -201,7 +201,8 @@ extension WMController {
             opensNewWindowsAtAppWidth: settings.niri.opensNewWindowsAtAppWidth,
             keepsSizeOnUnstack: settings.niri.keepSizeOnUnstack,
             keepsSizesOnDisplayMove: settings.niri.keepSizesOnDisplayMove,
-            keepsStripEndsOnScreen: settings.niri.keepStripEndsOnScreen
+            keepsStripEndsOnScreen: settings.niri.keepStripEndsOnScreen,
+            overlapsOversizedWindows: settings.niri.overlapOversizedWindows
         )
     }
 

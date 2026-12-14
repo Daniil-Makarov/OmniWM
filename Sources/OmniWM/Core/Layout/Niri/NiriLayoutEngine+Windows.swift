@@ -14,7 +14,7 @@ extension NiriLayoutEngine {
     ) {
         assertSanctionedMutation()
         guard let node = states[workspaceId]?.nodesByToken[token] else { return }
-        let normalized = constraints.normalized()
+        let normalized = overlapAdjustedConstraints(constraints.normalized(), for: node)
         let column = node.parent as? NiriContainer
         if node.packingHints != packingHints {
             node.packingHints = packingHints
@@ -31,6 +31,22 @@ extension NiriLayoutEngine {
         }
         clampColumnHeightToBounds(column, in: workspaceId, motion: motion)
         clampColumnWidthToBounds(column, in: workspaceId, motion: motion)
+    }
+
+    private func overlapAdjustedConstraints(
+        _ constraints: WindowSizeConstraints,
+        for node: NiriWindow
+    ) -> WindowSizeConstraints {
+        guard policies.overlapsOversizedWindows, !constraints.isFixed, constraints.hasMinWidth else {
+            node.overlapMinimumWidth = nil
+            return constraints
+        }
+        node.overlapMinimumWidth = constraints.minSize.width
+        return WindowSizeConstraints(
+            minSize: CGSize(width: 1, height: constraints.minSize.height),
+            maxSize: constraints.maxSize,
+            isFixed: false
+        )
     }
 
     func clampColumnHeightToBounds(

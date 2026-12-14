@@ -7,4 +7,5 @@ struct NiriStripPolicies: Equatable {
     var keepsSizeOnUnstack = false
     var keepsSizesOnDisplayMove = false
     var keepsStripEndsOnScreen = false
+    var overlapsOversizedWindows = false
 }

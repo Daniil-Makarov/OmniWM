@@ -398,6 +398,7 @@ export type OmniWMSettings = {
         keepStripEndsOnScreen: boolean?,
         keepViewportMinVisible: number?,
         moveWindowStacksIntoColumn: boolean?,
+        overlapOversizedWindows: boolean?,
         overscrollVisibleStripPercent: number?,
         resizeStepPercent: number?,
         showSharedEdgePreviews: boolean?,

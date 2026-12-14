@@ -145,6 +145,7 @@ struct SettingsExport: Equatable {
         var keepStripEndsOnScreen: Bool?
         var showSharedEdgePreviews: Bool?
         var keepViewportMinVisible: Double?
+        var overlapOversizedWindows: Bool?
     }
 
     struct Dwindle: Codable, Equatable {

@@ -309,12 +309,7 @@ extension NiriLayoutEngine {
                 within: containerFrames,
                 at: context.time
             )
-            let anchoredFrame = anchoredToTrailingEdge(
-                renderedFrame,
-                of: window,
-                in: container,
-                orientation: layoutFrames.orientation
-            )
+            let anchoredFrame = placedWindowFrame(renderedFrame, of: window, in: container, frames: layoutFrames)
             window.renderedFrame = anchoredFrame
             result[window.token] = anchoredFrame
 

@@ -148,6 +148,18 @@ private struct GlobalNiriSettingsSection: View {
                 "Focusing or closing the first or last column leaves no empty space past the end of the strip."
             )
 
+            Toggle("Overlap Oversized Windows", isOn: Bindable(settings.niri).overlapOversizedWindows)
+                .id("Overlap Oversized Windows")
+                .settingsField(.niriOverlapOversizedWindows)
+                .onChange(of: settings.niri.overlapOversizedWindows) {
+                    controller.applyNiriStripPolicies()
+                }
+
+            SettingsCaption(
+                "A window that cannot shrink to its column keeps the column's width in the strip and overlaps "
+                    + "its neighbour instead of scrolling the strip. Hovering an overlapped window raises it."
+            )
+
             SettingsSliderRow(
                 field: .init(.niriEdgePeekPercent),
                 label: "Peripheral Vision",

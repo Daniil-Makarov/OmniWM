@@ -38,7 +38,8 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "keepSizesOnSettingsChange": .boolean(false),
             "keepStripEndsOnScreen": .boolean(false),
             "showSharedEdgePreviews": .boolean(false),
-            "keepViewportMinVisible": SettingsLuauFixture.number(1.0)
+            "keepViewportMinVisible": SettingsLuauFixture.number(1.0),
+            "overlapOversizedWindows": .boolean(false)
         ]))
         XCTAssertEqual(tree["dwindle"], .record([
             "smartSplit": .boolean(false),
@@ -215,7 +216,8 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             ("keepSizesOnDisplayMove", \.keepSizesOnDisplayMove, \.keepSizesOnDisplayMove),
             ("keepSizesOnSettingsChange", \.keepSizesOnSettingsChange, \.keepSizesOnSettingsChange),
             ("keepStripEndsOnScreen", \.keepStripEndsOnScreen, \.keepStripEndsOnScreen),
-            ("showSharedEdgePreviews", \.showSharedEdgePreviews, \.showSharedEdgePreviews)
+            ("showSharedEdgePreviews", \.showSharedEdgePreviews, \.showSharedEdgePreviews),
+            ("overlapOversizedWindows", \.overlapOversizedWindows, \.overlapOversizedWindows)
         ]
         let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
         for control in controls {
