@@ -41,6 +41,18 @@ final class AppActivationFocusPolicyTests: XCTestCase {
         XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.backgroundToken)
     }
 
+    func testExternalActivationRightAfterAClickOutsideManagedWindowsSwitchesWorkspace() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+        fixture.controller.axEventHandler.noteUnmanagedPointerClick()
+
+        await fixture.activateBackgroundApp()
+
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.backgroundWorkspaceId)
+        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.backgroundToken)
+    }
+
     func testFollowsAppActivationDefaultsToTrueWhenMissingAndRoundTrips() throws {
         guard case let .record(focusFields)? = try SettingsLuauFixture.fields()["focus"] else {
             return XCTFail("Expected focus record")

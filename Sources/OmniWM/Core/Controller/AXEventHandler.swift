@@ -13,6 +13,7 @@ final class AXEventHandler {
     static let sameAppCloseProbeDelay: Duration = .milliseconds(80)
     static let appTerminationFocusRecoveryTimeout: Duration = .milliseconds(600)
     static let mouseFocusIntentDuration: TimeInterval = 0.35
+    static let userActivationClickDuration: TimeInterval = 1.5
 
     weak var controller: WMController?
     var deferredCreatedWindowIds: Set<UInt32> = []
@@ -38,6 +39,7 @@ final class AXEventHandler {
     private var windowCloseFocusRecoveryContext: WindowCloseFocusRecoveryContext?
     private var recentMouseFocusIntent: RecentMouseFocusIntent?
     var recentUnmanagedPointerClickExpiresAt: Date?
+    var userActivationClickExpiresAt: Date?
     private var diagnostics = AXEventDiagnostics()
     private var nextManagedReplacementEventSequence: UInt64 = 0
     var visibleWindowInfoProvider: () -> [WindowServerInfo]
