@@ -38,8 +38,10 @@ final class FloatingAboveTilesController {
     private var plan: Plan?
     private var generation: UInt64 = 0
 
-    var schedulePass: (@escaping @MainActor () -> Void) -> Void = { pass in
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(80)) {
+    // Looks again every few milliseconds until focus has settled on the tile, so the floating window spends as
+    // little time as possible under it; while the mouse button is held the pass only waits for its release.
+    var schedulePass: (_ waitsForMouseRelease: Bool, @escaping @MainActor () -> Void) -> Void = { waits, pass in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(waits ? 50 : 15)) {
             MainActor.assumeIsolated { pass() }
         }
     }
@@ -68,14 +70,14 @@ final class FloatingAboveTilesController {
         self.controller = controller
     }
 
-    func requestPass(settleAttempts: Int = 6) {
+    func requestPass(settleAttempts: Int = 30, waitsForMouseRelease: Bool = false) {
         guard plan == nil, !isPassScheduled else { return }
         isPassScheduled = true
-        schedulePass { [weak self] in
+        schedulePass(waitsForMouseRelease) { [weak self] in
             guard let self else { return }
             isPassScheduled = false
             if isLeftMouseButtonDown() {
-                requestPass(settleAttempts: settleAttempts)
+                requestPass(settleAttempts: settleAttempts, waitsForMouseRelease: true)
             } else if !startPlanIfNeeded(), settleAttempts > 0 {
                 requestPass(settleAttempts: settleAttempts - 1)
             }

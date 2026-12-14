@@ -170,7 +170,7 @@ final class FloatingAboveTilesTests: XCTestCase {
         let restack = controller.floatingAboveTiles
         restack.windowRanksFrontToBack = { [:] }
         restack.isLeftMouseButtonDown = { recorder.mouseDown }
-        restack.schedulePass = { recorder.pendingPasses.append($0) }
+        restack.schedulePass = { _, pass in recorder.pendingPasses.append(pass) }
         restack.scheduleContinuation = { recorder.pendingContinuations.append($0) }
         restack.scheduleStepTimeout = { recorder.pendingTimeouts.append($0) }
         addTeardownBlock { @MainActor in controller.hasStartedServices = false }
