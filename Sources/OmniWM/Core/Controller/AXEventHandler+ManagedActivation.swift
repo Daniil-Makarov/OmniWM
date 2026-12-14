@@ -355,6 +355,9 @@ extension AXEventHandler {
     ) {
         let entry = observation.entry
         controller.surfaceReconciler.noteRestackOccurred()
+        if entry.mode == .tiling {
+            controller.scheduleFloatingWindowsAboveTiles(raisedTilePID: entry.pid)
+        }
         if observation.shouldActivateWorkspace, observation.shouldConfirmRequest {
             controller.syncMonitorsToNiriEngine()
             controller.layoutRefreshController.commitWorkspaceTransition(reason: .appActivationTransition)
