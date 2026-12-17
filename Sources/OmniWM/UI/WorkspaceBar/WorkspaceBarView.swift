@@ -30,6 +30,7 @@ struct WorkspaceBarView: View {
             slice: slice,
             hiddenBarJoinEdge: slice == .secondary ? nil : model.hiddenBarJoinEdge,
             zones: model.zones,
+            backdropUnavailable: model.backdropUnavailable,
             animationsEnabled: motionPolicy.animationsEnabled,
             shellSurface: shellSurface,
             shaderBackground: shaderBackground
@@ -73,6 +74,7 @@ private struct WorkspaceBarContentView: View {
     var slice: WorkspaceBarIslandSlice = .all
     var hiddenBarJoinEdge: PopupAttachment.Edge?
     var zones: WorkspaceBarZones?
+    var backdropUnavailable = false
     let animationsEnabled: Bool
     var shellSurface: ((String) -> NSView?)?
     var shaderBackground: (() -> NSView?)?
@@ -131,7 +133,9 @@ private struct WorkspaceBarContentView: View {
 
     @ViewBuilder
     private var background: some View {
-        let style = snapshot.backgroundStyle
+        let style = backdropUnavailable && snapshot.backgroundStyle == .transparent
+            ? .material
+            : snapshot.backgroundStyle
         let outline = style.outline(contrast: colorSchemeContrast, colorScheme: colorScheme)
         if style != .transparent {
             WorkspaceBarSurfaceFill(

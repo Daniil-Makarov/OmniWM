@@ -8,6 +8,7 @@ import SwiftUI
 final class WorkspaceBarIslandPanel {
     let panel: WorkspaceBarPanel
     let hostingView: NSHostingView<WorkspaceBarView>
+    private let container: WorkspaceBarBackdropContainerView
     var slice: WorkspaceBarIslandSlice
     var lastAppliedFrame: NSRect?
     private var lastObservedFrame: NSRect?
@@ -23,11 +24,13 @@ final class WorkspaceBarIslandPanel {
     ) {
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.sizingOptions = []
-        panel.contentView = hostingView
+        let container = WorkspaceBarBackdropContainerView(content: hostingView)
+        panel.contentView = container
         panel.appearance = appearance
         hostingView.appearance = appearance
         self.panel = panel
         self.hostingView = hostingView
+        self.container = container
         slice = rootView.slice
         lastAppliedFrame = nil
         applySettings(resolved: resolved, monitor: monitor)
@@ -49,6 +52,17 @@ final class WorkspaceBarIslandPanel {
             level
         }
         updateLevel()
+    }
+
+    // Paints the wallpaper slice under this island, or clears it. Returns whether a wanted slice is missing.
+    func applyBackdrop(_ backdrop: WorkspaceBarWallpaperBackdrop?) -> Bool {
+        guard let backdrop else {
+            container.backdropImage = nil
+            return false
+        }
+        let image = backdrop.image(for: ScreenCoordinateSpace.toWindowServer(rect: panel.frame))
+        container.backdropImage = image
+        return image == nil
     }
 
     func applyNotificationBanners(_ banners: [NativeNotificationBanner]) {

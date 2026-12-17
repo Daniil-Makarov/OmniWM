@@ -248,6 +248,8 @@ final class WorkspaceBarModel {
 
     var hiddenBarJoinEdge: PopupAttachment.Edge?
     var zones: WorkspaceBarZones?
+    // A transparent bar that must hide the native menus but has no wallpaper slice to paint falls back to material.
+    var backdropUnavailable = false
 
     init(snapshot: WorkspaceBarSnapshot) {
         currentSnapshot = snapshot

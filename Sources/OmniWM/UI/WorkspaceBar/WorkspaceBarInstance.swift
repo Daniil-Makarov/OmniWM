@@ -15,6 +15,7 @@ final class WorkspaceBarInstance {
     var monitor: Monitor
     private var measuredLengths: [WorkspaceBarIslandSlice: CGFloat] = [:]
     var screenDisplayId: CGDirectDisplayID?
+    var wantsWallpaperBackdrop = false
 
     init(
         monitor: Monitor,
@@ -122,6 +123,15 @@ final class WorkspaceBarInstance {
         secondary?.panel.targetScreen = screen
 
         return true
+    }
+
+    func applyBackdrop(_ backdrop: WorkspaceBarWallpaperBackdrop) {
+        let source = wantsWallpaperBackdrop ? backdrop : nil
+        var missing = primary.applyBackdrop(source)
+        if let secondary, secondary.applyBackdrop(source) { missing = true }
+        if model.backdropUnavailable != missing {
+            model.backdropUnavailable = missing
+        }
     }
 
     func applyPanelSettings(resolved: ResolvedBarSettings) {
