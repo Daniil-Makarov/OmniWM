@@ -50,6 +50,7 @@ final class WorkspaceBarManager {
     let motionPolicy: MotionPolicy
     private let surfaceCoordinator = SurfaceCoordinator.shared
     private var hiddenBarJoin: HiddenBarPanelPlacement.Join?
+    let wallpaperBackdrop = WorkspaceBarWallpaperBackdrop()
     var shellHost: ShellWidgetHost?
     var wallpaperPalette: ShellWallpaperPaletteWriter?
     var isQuittingShell = false
@@ -175,6 +176,7 @@ final class WorkspaceBarManager {
         })
         menuBarHold?.update(hiding: menuBarHiddenByShellBars)
         bannerWatcher?.setActive(!barsByMonitor.isEmpty)
+        syncWallpaperBackdrop(active: barsByMonitor.values.contains(where: \.wantsWallpaperBackdrop))
     }
 
     private func createBarForMonitor(
@@ -304,6 +306,7 @@ final class WorkspaceBarManager {
         bannerWatcher?.setActive(false)
         statusItemBridge?.session.cancel()
         menuBarHold?.update(hiding: false)
+        syncWallpaperBackdrop(active: false)
     }
 
     private func updateBarFrameAndPosition(
@@ -336,6 +339,7 @@ final class WorkspaceBarManager {
                 frame, fittingWidth: snapshot.orientation.isVertical ? 0 : length, using: frameApplier
             )
         }
+        applyWallpaperBackdrop(resolved: resolved, snapshot: snapshot, instance: instance)
         if !resolved.systemStatsButton {
             closeShellSystemStats(on: instance.monitorId)
         }

@@ -404,7 +404,8 @@ final class WorkspaceBarManagerTests: XCTestCase {
         defer { manager.cleanup() }
         var zonesAtWrite: [WorkspaceBarZones?] = []
         manager.frameApplier = { panel, frame in
-            zonesAtWrite.append((panel.contentView as? NSHostingView<WorkspaceBarView>)?.rootView.model.zones)
+            let hosting = panel.contentView?.subviews.lazy.compactMap { $0 as? NSHostingView<WorkspaceBarView> }.first
+            zonesAtWrite.append(hosting?.rootView.model.zones)
             panel.setFrame(frame, display: false)
         }
         try await manager.shellConfiguration.set(true, key: "fullWidth")
