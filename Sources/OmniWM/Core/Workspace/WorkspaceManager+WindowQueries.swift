@@ -26,6 +26,9 @@ extension WorkspaceManager {
         if showFloatingWindows {
             entries.append(contentsOf: barVisibleFloatingEntries(in: workspace))
         }
+        // An app that orders a window out without destroying it (Unity's "Hold on..." progress
+        // panel) keeps it registered, but the user no longer sees it as one of the app's windows.
+        entries.removeAll { $0.observedState.isNativeWithdrawn }
         return entries
     }
 

@@ -69,6 +69,21 @@ final class WorkspaceSkipEmptyNavigationTests: XCTestCase {
         )
     }
 
+    func testWorkspaceHoldingOnlyAnOrderedOutWindowCountsAsEmpty() throws {
+        let fixture = try makeFixture(occupied: [0, 1])
+        defer { fixture.controller.deadlineWheel.stop() }
+        let manager = fixture.controller.workspaceManager
+        let token = try XCTUnwrap(manager.tiledEntries(in: fixture.workspaces[1]).first?.token)
+        XCTAssertTrue(manager.isOccupied(fixture.workspaces[1]))
+
+        XCTAssertTrue(manager.setWindowNativeWithdrawn(true, token: token))
+        XCTAssertTrue(manager.barVisibleEntries(in: fixture.workspaces[1], showFloatingWindows: true).isEmpty)
+        XCTAssertFalse(manager.isOccupied(fixture.workspaces[1]))
+
+        XCTAssertTrue(manager.setWindowNativeWithdrawn(false, token: token))
+        XCTAssertTrue(manager.isOccupied(fixture.workspaces[1]))
+    }
+
     private func cycle(_ fixture: Fixture, isNext: Bool, steps: Int) -> [Int?] {
         let manager = fixture.controller.workspaceManager
         return (0 ..< steps).map { _ in
