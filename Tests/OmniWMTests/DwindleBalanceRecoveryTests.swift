@@ -19,6 +19,7 @@ final class DwindleBalanceRecoveryTests: XCTestCase {
     private func exerciseBalance(acceptsResize: Bool) throws {
         let controller = WindowAdmissionTestSupport.controller()
         controller.serviceLifecycleManager.connectAXFrameCallbacks(controller)
+        controller.niriLayoutHandler.afterSizeSettles = { $0() }
         controller.motionPolicy.animationsEnabled = false
         controller.settings.animationsEnabled = false
         let manager = controller.workspaceManager

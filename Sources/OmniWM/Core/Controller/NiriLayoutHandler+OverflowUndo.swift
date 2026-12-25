@@ -80,6 +80,7 @@ extension NiriLayoutHandler {
               let entry = controller.workspaceManager.entry(forPid: pid, windowId: windowId)
         else { return nil }
         return controller.niriEngine?.findNode(for: entry.token, in: entry.workspaceId)?.frame
+            ?? controller.dwindleEngine?.contentFrame(for: entry.token, in: entry.workspaceId)
     }
 
     func scheduleOverflowCheck() {
