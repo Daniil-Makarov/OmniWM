@@ -625,6 +625,7 @@ Scratchpad behavior and optional labels for the ten scratchpad slots. A label re
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `autoHide` *(optional)* | boolean | `false` | Parks the revealed scratchpad when a window outside it takes focus, and leaves that window focused. See [Hiding when you focus another window](/features/scratchpads/#hiding-when-you-focus-another-window). |
+| `floatingWindowsSlot` *(optional)* | integer | none | Slot (`1`–`10`) that collects floating windows standing on their own. See [Collecting floating windows](/features/scratchpads/#collecting-floating-windows). |
 | `labels` | table | `{}` | Slot number (`1`–`10`) → label string. |
 
 ```lua

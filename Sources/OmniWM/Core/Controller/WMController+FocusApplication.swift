@@ -15,7 +15,7 @@ extension WMController {
         {
             return false
         }
-        return !isTiledWindowCoveredByFloating(entry, request: request)
+        return !isTiledWindowCoveredByFloating(entry, origin: origin, request: request)
     }
 
     // With oversized windows overlapping, hovering a tile that another tile covers raises it even
@@ -36,17 +36,24 @@ extension WMController {
         return windowFocusOperations.hasOverlappingWindowsAbove(windowId, candidates, nil) == true
     }
 
-    /// Floating windows stay above tiles: a tiled window that a visible floating window overlaps from
-    /// above is focused without being raised, whatever asked for the focus.
+    // A tiled window is focused without being raised while a floating window that belongs above it overlaps
+    // it: a window of the same app (a tool window over its editor) or one of the revealed scratchpad.
+    // Pointer and viewport focus, which never raises a covered tile, keeps every floating window above.
     func isTiledWindowCoveredByFloating(
         _ entry: borrowing WindowState,
+        origin: ManagedFocusOrigin,
         request: ManagedFocusRequest? = nil
     ) -> Bool {
         guard entry.mode == .tiling, let windowId = UInt32(exactly: entry.windowId) else { return false }
+        let pid = entry.pid
+        let revealedIndex = workspaceManager.revealedScratchpadIndex()
         var candidates: Set<UInt32> = []
         for workspaceId in workspaceManager.visibleWorkspaceIds() {
             workspaceManager.windowQueries.forEachWindow(in: workspaceId, mode: .floating) { floatingEntry in
-                if workspaceManager.isFloatingWindowDisplayable(floatingEntry),
+                let belongsAbove = origin.allowsSameAppHandoff || floatingEntry.pid == pid
+                    || (revealedIndex != nil
+                        && workspaceManager.scratchpadIndex(for: floatingEntry.token) == revealedIndex)
+                if belongsAbove, workspaceManager.isFloatingWindowDisplayable(floatingEntry),
                    let floatingId = UInt32(exactly: floatingEntry.windowId)
                 {
                     candidates.insert(floatingId)

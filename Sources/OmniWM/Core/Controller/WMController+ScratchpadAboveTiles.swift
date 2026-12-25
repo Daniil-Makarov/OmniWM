@@ -4,19 +4,20 @@
 import AppKit
 import Foundation
 
-// Floating windows stay above tiles. macOS raises a tile on its own when the user clicks it, Cmd+Tabs to its app
-// or picks it in the Dock, and OmniWM cannot stop that. Shortly afterwards every visible floating window that a
-// tile now overlaps from above is brought back over the tiles.
+// The revealed scratchpad stays above tiles until it is toggled off. macOS raises a tile on its own when the user
+// clicks it, Cmd+Tabs to its app or picks it in the Dock, and OmniWM cannot stop that. Shortly afterwards every
+// window of the revealed slot that a tile now overlaps from above is brought back over the tiles. Other floating
+// windows are left where macOS put them.
 //
 // WindowServer refuses to order another process's window, and AXRaise of a background app's window does not lift
-// it over the frontmost app, so a floating window can only come back on top through its app: it is focused with a
+// it over the frontmost app, so a scratchpad window can only come back on top through its app: it is focused with a
 // raise, as a pointer hover would focus it, and focus then returns to the tile without a raise, which leaves the
-// floating window above. Each step waits for the activation to be confirmed before the next one starts.
+// scratchpad window above. Each step waits for the activation to be confirmed before the next one starts.
 //
-// A floating window of the focused tile's app is left where the app put it, and nothing happens while the mouse
+// A scratchpad window of the focused tile's app is left where the app put it, and nothing happens while the mouse
 // button is held, so a click or a drag on the tile is never interrupted.
 @MainActor
-final class FloatingAboveTilesController {
+final class ScratchpadAboveTilesController {
     enum FocusSettlement: Equatable {
         case unsettled
         case elsewhere
@@ -38,7 +39,7 @@ final class FloatingAboveTilesController {
     private var plan: Plan?
     private var generation: UInt64 = 0
 
-    // Looks again every few milliseconds until focus has settled on the tile, so the floating window spends as
+    // Looks again every few milliseconds until focus has settled on the tile, so the scratchpad window spends as
     // little time as possible under it; while the mouse button is held the pass only waits for its release.
     var schedulePass: (_ waitsForMouseRelease: Bool, @escaping @MainActor () -> Void) -> Void = { waits, pass in
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(waits ? 50 : 15)) {
@@ -71,7 +72,9 @@ final class FloatingAboveTilesController {
     }
 
     func requestPass(settleAttempts: Int = 30, waitsForMouseRelease: Bool = false) {
-        guard plan == nil, !isPassScheduled else { return }
+        guard plan == nil, !isPassScheduled,
+              controller?.workspaceManager.revealedScratchpadIndex() != nil
+        else { return }
         isPassScheduled = true
         schedulePass(waitsForMouseRelease) { [weak self] in
             guard let self else { return }
@@ -89,12 +92,12 @@ final class FloatingAboveTilesController {
     func startPlanIfNeeded() -> Bool {
         guard let controller, plan == nil else { return true }
         let tile: WindowToken
-        switch controller.floatingRestackFocusSettlement() {
+        switch controller.scratchpadRestackFocusSettlement() {
         case .unsettled: return false
         case .elsewhere: return true
         case let .tile(token): tile = token
         }
-        let floats = controller.floatingWindowsCoveredByTiles(excludingPID: tile.pid)
+        let floats = controller.scratchpadWindowsCoveredByTiles(excludingPID: tile.pid)
         guard !floats.isEmpty else { return true }
         generation &+= 1
         plan = Plan(id: generation, steps: orderedBackToFront(floats) + [tile])
@@ -184,11 +187,11 @@ final class FloatingAboveTilesController {
 }
 
 extension WMController {
-    func scheduleFloatingWindowsAboveTiles() {
-        floatingAboveTiles.requestPass()
+    func scheduleScratchpadAboveTiles() {
+        scratchpadAboveTiles.requestPass()
     }
 
-    func floatingRestackFocusSettlement() -> FloatingAboveTilesController.FocusSettlement {
+    func scratchpadRestackFocusSettlement() -> ScratchpadAboveTilesController.FocusSettlement {
         guard hasStartedServices, !isLockScreenActive, !isFrontmostAppLockScreen() else { return .elsewhere }
         guard intentLedger.activeManagedRequest == nil,
               let token = workspaceManager.nativeManagedFocusToken,
@@ -201,21 +204,21 @@ extension WMController {
         return .tile(token)
     }
 
-    func floatingWindowsCoveredByTiles(excludingPID excludedPID: pid_t) -> [WindowToken] {
+    func scratchpadWindowsCoveredByTiles(excludingPID excludedPID: pid_t) -> [WindowToken] {
         let manager = workspaceManager
+        guard let index = manager.revealedScratchpadIndex() else { return [] }
+        let visibleWorkspaceIds = manager.visibleWorkspaceIds()
         var tileIds: Set<UInt32> = []
-        var floatingEntries: [WindowState] = []
-        for workspaceId in manager.visibleWorkspaceIds() {
+        for workspaceId in visibleWorkspaceIds {
             manager.windowQueries.forEachWindow(in: workspaceId, mode: .tiling) { entry in
                 if let windowId = UInt32(exactly: entry.windowId) { tileIds.insert(windowId) }
             }
-            floatingEntries += manager.floatingEntries(in: workspaceId).filter {
-                manager.isFloatingWindowDisplayable($0)
-            }
         }
         guard !tileIds.isEmpty else { return [] }
-        return floatingEntries.filter { entry in
+        return scratchpadEntries(in: index).filter { entry in
             guard entry.pid != excludedPID,
+                  visibleWorkspaceIds.contains(entry.workspaceId),
+                  manager.isFloatingWindowDisplayable(entry),
                   !manager.isAppHidden(pid: entry.pid),
                   let windowId = UInt32(exactly: entry.windowId)
             else { return false }

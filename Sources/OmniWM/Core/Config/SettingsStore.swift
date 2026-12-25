@@ -94,6 +94,10 @@ final class SettingsStore {
         didSet { scheduleSave() }
     }
 
+    var scratchpadFloatingWindowsSlot = SettingsStore.defaultExport.scratchpads.floatingWindowsSlot {
+        didSet { scheduleSave() }
+    }
+
     var scratchpadAutoHideUntracked: Bool {
         _scratchpadAutoHide
     }
@@ -449,6 +453,7 @@ extension SettingsStore {
         island.apply(export.island)
         scratchpadLabels = SettingsStore.normalizedScratchpadLabels(export.scratchpads.labels)
         scratchpadAutoHide = export.scratchpads.autoHide
+        scratchpadFloatingWindowsSlot = export.scratchpads.floatingWindowsSlot
         workspaceBar.applyAppearance(export.workspaceBar, monitorOverrides: export.monitorBarSettings)
 
         appRules = export.appRules

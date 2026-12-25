@@ -103,6 +103,7 @@ final class WMController {
     let deadlineWheel = DeadlineWheel()
     @ObservationIgnored
     private(set) lazy var scratchpadStacking = ScratchpadStackingController(controller: self)
+    @ObservationIgnored var collectedScratchpadTokens: Set<WindowToken> = []
     @ObservationIgnored
     var scheduleScratchpadStackingContinuation: (@escaping @MainActor () -> Void) -> Void = { continuation in
         Task { @MainActor in
@@ -111,7 +112,7 @@ final class WMController {
         }
     }
 
-    @ObservationIgnored private(set) lazy var floatingAboveTiles = FloatingAboveTilesController(controller: self)
+    @ObservationIgnored private(set) lazy var scratchpadAboveTiles = ScratchpadAboveTilesController(controller: self)
     @ObservationIgnored private(set) lazy var eventInterpreter = EventInterpreter(controller: self)
     let focusPolicyEngine: FocusPolicyEngine
     let windowRuleEngine = WindowRuleEngine()

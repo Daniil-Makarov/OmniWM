@@ -149,32 +149,47 @@ final class FocusWithoutRaiseTests: XCTestCase {
         XCTAssertEqual(fixture.recorder.operations, [.focus(target), .raise])
     }
 
-    func testCoveredTiledFocusKeepsFloatingAboveForEveryOrigin() throws {
+    private enum FloatKind: CaseIterable {
+        case sameApp
+        case revealedScratchpad
+        case ordinary
+    }
+
+    func testCoveredTiledFocusKeepsOnlyItsOwnAppAndTheRevealedScratchpadAbove() throws {
         for origin: ManagedFocusOrigin in [.keyboardOrProgrammatic, .pointerSelection, .pointerHover] {
-            for covered: Bool? in [true, false, nil] {
-                let fixture = try makeFixture()
-                let target = addWindow(
-                    pid: 820_070, windowId: 820_170, to: fixture.workspaceId, controller: fixture.controller
-                )
-                let floating = addWindow(
-                    pid: 820_071, windowId: 820_171, to: fixture.workspaceId, controller: fixture.controller,
-                    mode: .floating
-                )
-                fixture.recorder.coverage = covered
+            for kind in FloatKind.allCases {
+                for covered: Bool? in [true, false, nil] {
+                    let fixture = try makeFixture()
+                    let target = addWindow(
+                        pid: 820_070, windowId: 820_170, to: fixture.workspaceId, controller: fixture.controller
+                    )
+                    let floating = addWindow(
+                        pid: kind == .sameApp ? target.pid : 820_071, windowId: 820_171,
+                        to: fixture.workspaceId, controller: fixture.controller, mode: .floating
+                    )
+                    if kind == .revealedScratchpad { reveal(floating, controller: fixture.controller) }
+                    fixture.recorder.coverage = covered
 
-                fixture.controller.focusWindow(target, origin: origin)
+                    fixture.controller.focusWindow(target, origin: origin)
 
-                XCTAssertEqual(
-                    fixture.recorder.operations,
-                    covered == true ? [.focus(target)] : [.focus(target), .raise],
-                    "origin=\(origin), covered=\(String(describing: covered))"
-                )
-                XCTAssertEqual(fixture.recorder.coverageQueries.map(\.windowId), [UInt32(target.windowId)])
-                XCTAssertEqual(
-                    fixture.recorder.coverageQueries.map(\.candidates), [Set([UInt32(floating.windowId)])]
-                )
+                    let staysBelow = covered == true && kind != .ordinary
+                    XCTAssertEqual(
+                        fixture.recorder.operations,
+                        staysBelow ? [.focus(target)] : [.focus(target), .raise],
+                        "origin=\(origin), kind=\(kind), covered=\(String(describing: covered))"
+                    )
+                    XCTAssertEqual(
+                        fixture.recorder.coverageQueries.map(\.candidates),
+                        kind == .ordinary ? [] : [Set([UInt32(floating.windowId)])]
+                    )
+                }
             }
         }
+    }
+
+    private func reveal(_ token: WindowToken, controller: WMController) {
+        controller.workspaceManager.setScratchpadMembership(token, to: 1)
+        controller.workspaceManager.setRevealedScratchpad(1)
     }
 
     func testCoveredSameAppKeyboardFocusHandsOffWithoutRaiseOrPointer() throws {
@@ -183,9 +198,10 @@ final class FocusWithoutRaiseTests: XCTestCase {
         let target = addWindow(
             pid: source.pid, windowId: 820_173, to: fixture.workspaceId, controller: fixture.controller
         )
-        _ = addWindow(
+        let floating = addWindow(
             pid: 820_073, windowId: 820_174, to: fixture.workspaceId, controller: fixture.controller, mode: .floating
         )
+        reveal(floating, controller: fixture.controller)
         setFocused(source, in: fixture.workspaceId, controller: fixture.controller)
         fixture.recorder.coverage = true
 
@@ -215,10 +231,11 @@ final class FocusWithoutRaiseTests: XCTestCase {
             let target = addWindow(
                 pid: 820_074, windowId: 820_175, to: fixture.workspaceId, controller: fixture.controller
             )
-            _ = addWindow(
+            let floating = addWindow(
                 pid: 820_075, windowId: 820_176, to: fixture.workspaceId, controller: fixture.controller,
                 mode: .floating
             )
+            reveal(floating, controller: fixture.controller)
             fixture.recorder.coverage = covered
 
             fixture.controller.focusWindow(target, raisesWindow: false, requiresWorkerRaise: true)
@@ -237,10 +254,11 @@ final class FocusWithoutRaiseTests: XCTestCase {
                 to: fixture.workspaceId,
                 controller: fixture.controller
             )
-            _ = addWindow(
+            let floating = addWindow(
                 pid: 820_058, windowId: 820_158, to: fixture.workspaceId, controller: fixture.controller,
                 mode: .floating
             )
+            reveal(floating, controller: fixture.controller)
             fixture.recorder.coverage = true
 
             fixture.controller.focusWindow(target, origin: .focusFollowsMouse)
@@ -267,10 +285,11 @@ final class FocusWithoutRaiseTests: XCTestCase {
                 to: fixture.workspaceId,
                 controller: fixture.controller
             )
-            _ = addWindow(
+            let floating = addWindow(
                 pid: 820_060, windowId: 820_161, to: fixture.workspaceId, controller: fixture.controller,
                 mode: .floating
             )
+            reveal(floating, controller: fixture.controller)
             setFocused(source, in: fixture.workspaceId, controller: fixture.controller)
             fixture.recorder.coverage = true
 
@@ -294,9 +313,10 @@ final class FocusWithoutRaiseTests: XCTestCase {
     func testCoverageQueriesOnlyWhenConfirmationWouldOrderWindow() throws {
         let fixture = try makeFixture(raiseOnMouseFocus: true)
         let target = addWindow(pid: 820_061, windowId: 820_162, to: fixture.workspaceId, controller: fixture.controller)
-        _ = addWindow(
+        let floating = addWindow(
             pid: 820_062, windowId: 820_163, to: fixture.workspaceId, controller: fixture.controller, mode: .floating
         )
+        reveal(floating, controller: fixture.controller)
         fixture.recorder.coverage = true
         fixture.controller.focusWindow(target, origin: .focusFollowsMouse)
         let requestId = try XCTUnwrap(fixture.controller.intentLedger.activeManagedRequest?.requestId)

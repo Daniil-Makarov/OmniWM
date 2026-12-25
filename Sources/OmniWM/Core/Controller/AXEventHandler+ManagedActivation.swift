@@ -374,10 +374,10 @@ extension AXEventHandler {
         }
         let stacking = controller.scratchpadStacking
         stacking.noteScratchpadStackingAppActivation(pid: entry.pid, source: observation.source)
-        controller.floatingAboveTiles.noteAppActivation(pid: entry.pid, source: observation.source)
+        controller.scratchpadAboveTiles.noteAppActivation(pid: entry.pid, source: observation.source)
         if let confirmedRequest {
             stacking.continueScratchpadStacking(after: confirmedRequest)
-            controller.floatingAboveTiles.continuePlan(after: confirmedRequest)
+            controller.scratchpadAboveTiles.continuePlan(after: confirmedRequest)
         }
     }
 

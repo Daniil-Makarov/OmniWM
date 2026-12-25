@@ -243,6 +243,7 @@ extension LayoutRefreshController {
         if plan.effects.subscribeManagedWindows {
             controller.axEventHandler.subscribeToManagedWindows()
         }
+        controller.releaseCollectedWindowsOfTiledApps()
         workspaceSwipe.warmPreviews()
     }
 }

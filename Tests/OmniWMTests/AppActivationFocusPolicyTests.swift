@@ -52,6 +52,41 @@ final class AppActivationFocusPolicyTests: XCTestCase {
         fixture.assertSwitchedToBackgroundWorkspace()
     }
 
+    func testActivatingAParkedScratchpadWindowOpensItsSlotOnlyWhenTheUserPickedTheApp() async throws {
+        for picked in [false, true] {
+            let fixture = try await Fixture(backgroundMode: .floating)
+            defer { fixture.stop() }
+            fixture.controller.settings.focus.followsAppActivation = false
+            let manager = fixture.controller.workspaceManager
+            manager.setScratchpadMembership(fixture.backgroundToken, to: 1)
+            manager.setHiddenState(
+                HiddenState(proportionalPosition: .zero, referenceMonitorId: nil, reason: .scratchpad),
+                for: fixture.backgroundToken
+            )
+            manager.setFloatingState(
+                FloatingState(
+                    lastFrame: CGRect(x: 120, y: 80, width: 300, height: 400),
+                    normalizedOrigin: CGPoint(x: 0.1, y: 0.1),
+                    referenceMonitorId: nil,
+                    restoreToFloating: true
+                ),
+                for: fixture.backgroundToken
+            )
+            XCTAssertTrue(fixture.controller.isParkedInScratchpad(fixture.backgroundToken))
+            if picked { fixture.controller.axEventHandler.noteUserAppPick() }
+
+            await fixture.activateBackgroundApp()
+
+            XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.visibleWorkspaceId)
+            if picked {
+                XCTAssertEqual(manager.revealedScratchpadIndex(), 1)
+            } else {
+                XCTAssertNil(manager.revealedScratchpadIndex())
+                fixture.assertStayedOnVisibleWorkspace()
+            }
+        }
+    }
+
     func testActivationObservedLaterKeepsWorkspaceWhenNotFollowing() async throws {
         for origin in [ActivationCallOrigin.appTerminationProbe, .retry, .probe] {
             let fixture = try await Fixture()

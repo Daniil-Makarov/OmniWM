@@ -7,6 +7,7 @@ import Foundation
 struct ScratchpadAdmission: Equatable {
     let index: ScratchpadIndex
     let fallbackMode: TrackedWindowMode
+    var isCollected = false
 
     func replacementMode(for admission: WindowAdmission) -> TrackedWindowMode {
         admission.readOnlyFrame == nil ? fallbackMode : .floating
@@ -35,7 +36,7 @@ extension WMController {
     ) -> ScratchpadAdmission? {
         evaluation.decision.admissionHints.scratchpad.map {
             ScratchpadAdmission(index: $0, fallbackMode: requestedMode)
-        }
+        } ?? collectedScratchpadAdmission(for: evaluation, requestedMode: requestedMode)
     }
 
     func joinScratchpadOnAdmission(
@@ -55,6 +56,7 @@ extension WMController {
             allowLiveFrameFallback: false,
             arrival: arrival
         ) else {
+            if admission.isCollected { collectedScratchpadTokens.insert(token) }
             return
         }
         _ = transitionWindowMode(

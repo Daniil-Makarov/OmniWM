@@ -20,7 +20,7 @@ A revealed scratchpad follows you across workspace switches and stays up until y
 
 When a slot holds several windows, the one you used last comes back on top with focus and the others stack below it in the order you last used them, both when you reveal the slot and when it follows you to another workspace.
 
-Revealed windows are ordinary floating windows: whether clicking something underneath pushes them behind it is governed by the usual focus and raise behaviour, including **Raise Window When Focus Follows Mouse**.
+A revealed scratchpad stays above tiles until you toggle it off. macOS raises a tile when you click it or switch to its app, and OmniWM brings the scratchpad windows back over it right after. Other floating windows go behind a tile you raise, except those of the tile's own app, which OmniWM never covers when it focuses the tile.
 
 ## Hiding when you focus another window
 
@@ -57,6 +57,24 @@ A revealed slot is hidden again once its last window is gone, whether the window
 :::caution
 Remove any script that calls `omniwmctl command scratchpad assign` or `omniwmctl window assign-to-scratchpad` on `windows-changed` events. Assigning is a toggle, so it would take a window the rule just added back out of its slot.
 :::
+
+## Collecting floating windows
+
+Set `floatingWindowsSlot` under [`scratchpads`](/config/settings-reference/#scratchpads) in `settings.luau` to keep floating windows that stand on their own, such as Calculator or System Settings, in one slot:
+
+```lua
+return {
+    scratchpads = {
+        floatingWindowsSlot = 1,
+    },
+}
+```
+
+- A window joins the slot when OmniWM starts managing it, with the arrival rules described above: a focused window reveals the slot, any other is parked when the slot is hidden.
+- A window of an app that also has a tile stays out and floats next to its tile, for example a tool window of an editor. If the tile appears later, the window leaves the slot. Dialogs stay out too.
+- **Toggle Focused Window Floating** moves a window that is its app's only one into the slot, and back into the layout.
+- An App Rule with a **Scratchpad** destination wins over this setting.
+- Picking the app of a parked window with Cmd+Tab or in the Dock reveals the slot.
 
 ## Workspace-bar pills and labels
 

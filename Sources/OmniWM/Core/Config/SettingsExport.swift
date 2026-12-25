@@ -275,6 +275,7 @@ struct SettingsExport: Equatable {
     struct Scratchpads: Codable, Equatable {
         var labels: [String: String]
         var autoHide = false
+        var floatingWindowsSlot: Int?
     }
 
     struct Clipboard: Codable, Equatable {
@@ -333,6 +334,7 @@ extension SettingsExport.Scratchpads {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         labels = try container.decode([String: String].self, forKey: .labels)
         autoHide = try container.decodeIfPresent(Bool.self, forKey: .autoHide) ?? false
+        floatingWindowsSlot = try container.decodeIfPresent(Int.self, forKey: .floatingWindowsSlot)
     }
 }
 

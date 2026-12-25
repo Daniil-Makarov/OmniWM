@@ -271,9 +271,20 @@ extension AXEventHandler {
     // With `focus.followsAppActivation` off, a window on a hidden workspace never brings its workspace along on
     // its own, however the activation was observed (directly, or later by a retry or a probe) and whether the
     // window is tiled or floating. Only the user picking the app does: a click in the Dock or a Cmd+Tab.
+    // A window parked in a hidden scratchpad slot is out of sight on every workspace, so the same goes for it.
     func suppressesActivationOutsideVisibleWorkspaces(isWorkspaceActive: Bool, token: WindowToken) -> Bool {
-        guard !isWorkspaceActive, let controller else { return false }
+        guard let controller, !isWorkspaceActive || controller.isParkedInScratchpad(token) else { return false }
         return !controller.settings.focus.followsAppActivation && !isUserPicked(token)
+    }
+
+    // The user picked the app of a window parked in a hidden slot: the slot opens on the current workspace.
+    func revealsUserPickedScratchpadWindow(_ token: WindowToken) -> Bool {
+        guard let controller, controller.isParkedInScratchpad(token), isUserPicked(token),
+              let index = controller.workspaceManager.scratchpadIndex(for: token),
+              controller.revealScratchpadWindow(token, index: index, on: nil) == .executed
+        else { return false }
+        userAppPick.reset()
+        return true
     }
 
     func restoreFocusAfterSuppressedActivation() {
@@ -281,14 +292,16 @@ extension AXEventHandler {
         let manager = controller.workspaceManager
         if let selected = manager.selectedManagedToken,
            let workspaceId = manager.entry(for: selected)?.workspaceId,
-           manager.visibleWorkspaceIds().contains(workspaceId)
+           manager.visibleWorkspaceIds().contains(workspaceId),
+           !controller.isParkedInScratchpad(selected)
         {
             controller.focusWindow(selected, origin: .pointerHover)
             return
         }
         guard let monitorId = manager.interactionMonitorId,
               let workspaceId = manager.activeWorkspace(on: monitorId)?.id,
-              let token = manager.resolveWorkspaceFocusToken(in: workspaceId)
+              let token = manager.resolveWorkspaceFocusToken(in: workspaceId),
+              !controller.isParkedInScratchpad(token)
         else { return }
         controller.focusWindow(token, origin: .pointerHover)
     }

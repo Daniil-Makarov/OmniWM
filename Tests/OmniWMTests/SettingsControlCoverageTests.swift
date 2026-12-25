@@ -15,15 +15,17 @@ final class SettingsControlCoverageTests: XCTestCase {
             .generalPreventSleepEnabled, .focusMoveMouseToFocusedWindow
         ],
         "App activation focus, edge hover navigation, the viewport visibility threshold and hidden-app windows in the bar are file preferences.": [
-            .focusFollowsAppActivation, .focusEdgeHoverNavigation, .niriKeepViewportMinVisible,
+            .focusFollowsAppActivation,
+            .focusEdgeHoverNavigation,
+            .niriKeepViewportMinVisible,
             .workspaceBarShowHiddenAppWindows
         ],
         "The focus gradient's angle and middle colour stop are file preferences.": [
             .bordersGradientAngle, .bordersGradientMiddle, .bordersGradientDarkMiddle
         ],
-        "The hotkey master switch and scratchpad labels are file preferences.": [
+        "The hotkey master switch, scratchpad labels and the slot for floating windows are file preferences.": [
             .generalHotkeysEnabled,
-            .scratchpadsLabels
+            .scratchpadsLabels, .scratchpadsFloatingWindowsSlot
         ],
         "The Hidden Bar page edits the active shell profile. Its base values can be set in the file.": [
             .hiddenBarEnabled, .hiddenBarRehideIntervalSeconds

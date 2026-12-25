@@ -34,6 +34,7 @@ extension WMController {
         } else {
             nextOverride = entry.mode == .tiling ? .forceFloat : .forceTile
         }
+        let wasScratchpadMember = workspaceManager.scratchpadIndex(for: token) != nil
 
         applyManagedWindowOverride(
             nextOverride,
@@ -42,6 +43,7 @@ extension WMController {
             preferredMonitor: preferredMonitor,
             arrivesQuietly: arrivesQuietly
         )
+        settleFloatingToggleInSlot(token, wasMember: wasScratchpadMember, arrivesQuietly: arrivesQuietly)
         return .executed
     }
 

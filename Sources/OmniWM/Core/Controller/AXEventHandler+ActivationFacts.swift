@@ -296,7 +296,7 @@ extension AXEventHandler {
         let token = observation.token
         switch requestDisposition {
         case .matchesActiveRequest:
-            break
+            return true
         case let .conflictsWithPendingRequest(request):
             if !suppressesActivationOutsideVisibleWorkspaces(
                 isWorkspaceActive: isWorkspaceActive, token: token
@@ -334,7 +334,7 @@ extension AXEventHandler {
             ) else { return false }
         }
 
-        return true
+        return !revealsUserPickedScratchpadWindow(token)
     }
 
     private func deferExternalFocusForCloseRecovery(

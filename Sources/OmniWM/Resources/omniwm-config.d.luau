@@ -487,6 +487,7 @@ export type OmniWMSettings = {
     }?,
     scratchpads: {
         autoHide: boolean?,
+        floatingWindowsSlot: number?,
         labels: { [string]: string }?,
     }?,
     shellPermissions: {
