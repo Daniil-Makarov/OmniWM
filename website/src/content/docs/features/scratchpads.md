@@ -22,6 +22,8 @@ When a slot holds several windows, the one you used last comes back on top with 
 
 A revealed scratchpad stays above tiles until you toggle it off. macOS raises a tile when you click it or switch to its app, and OmniWM brings the scratchpad windows back over it right after. With the Screen Recording permission a still picture of the scratchpad window covers that moment, so a click does not make it flicker. Other floating windows go behind a tile you raise, except those of the tile's own app, which OmniWM never covers when it focuses the tile.
 
+Revealing and hiding a slot is animated: its windows fade and grow into place, and shrink away when they are parked. This follows `animationsEnabled` and `animationSpeed` under [`general`](/config/settings-reference/#general) and needs the Screen Recording permission; without it, or with macOS Reduce Motion on, the windows appear and disappear at once.
+
 ## Hiding when you focus another window
 
 Turn on **Settings > Workspaces > Hide Scratchpad When I Focus Another Window**, or set `autoHide = true` under [`scratchpads`](/config/settings-reference/#scratchpads) in `settings.luau`, to park the revealed scratchpad as soon as a window outside it takes focus. It is off by default.

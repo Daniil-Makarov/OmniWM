@@ -49,11 +49,11 @@ struct ScratchpadCoverTarget: Equatable {
 
 // A still picture of a scratchpad window, shown over it while macOS has the clicked tile in front.
 @MainActor
-final class ScratchpadCoverWindow: NSPanel {
+class ScratchpadCoverWindow: NSPanel {
     private let surfaceId = "scratchpad-cover-\(UUID().uuidString)"
-    private let picture = CALayer()
+    let picture = CALayer()
 
-    init() {
+    init(hasShadow: Bool = true) {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
@@ -62,7 +62,7 @@ final class ScratchpadCoverWindow: NSPanel {
         backgroundColor = .clear
         level = .floating
         ignoresMouseEvents = true
-        hasShadow = true
+        self.hasShadow = hasShadow
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
@@ -109,6 +109,7 @@ final class ScratchpadCoverWindow: NSPanel {
     func hide() {
         guard isVisible else { return }
         orderOut(nil)
+        picture.removeAllAnimations()
         picture.contents = nil
     }
 

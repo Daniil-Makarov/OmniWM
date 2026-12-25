@@ -78,6 +78,7 @@ extension WMController {
         let focusedEntry = workspaceManager.selectedManagedToken.flatMap { focusedToken in
             entries.first { $0.token == focusedToken }
         }
+        layoutRefreshController.scratchpadMotion.hide(entries)
         for entry in entries {
             _ = parkScratchpadWindow(
                 entry,

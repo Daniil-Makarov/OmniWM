@@ -59,6 +59,7 @@ import QuartzCore
     private var pendingRevealTransactionsByWindowId: [Int: PendingRevealTransaction] = [:]
     private var pendingRevealVerificationTasksByWindowId: [Int: Task<Void, Never>] = [:]
     private(set) lazy var revealGroups = ScratchpadRevealGroups(controller: controller)
+    private(set) lazy var scratchpadMotion = ScratchpadMotionController(controller: controller)
     var closingAnimationIdsByObjectId: [ObjectIdentifier: UUID] = [:]
     var lastSubmittedClosingFramesByAnimationId: [UUID: CGRect] = [:]
     var nativeFullscreenRestoredFrameApplyTokens: Set<WindowToken> = []

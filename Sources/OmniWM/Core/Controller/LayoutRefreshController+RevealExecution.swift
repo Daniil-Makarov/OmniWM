@@ -161,10 +161,38 @@ extension LayoutRefreshController {
         ) else {
             return true
         }
-        if reveal.entry.axRef != nil { controller.axManager.unsuppressFrameWrites(reveal.frameEntry) }
+        let window = AXFrameApplicationTarget(pid: reveal.entry.pid, window: axRef, frame: frame)
+        guard reveal.hiddenState.isScratchpad,
+              let delay = scratchpadMotion.reveal(reveal.entry.token, at: frame), delay > 0
+        else {
+            writePendingRevealFrame(window, reveal: reveal, transactionId: transactionId, controller: controller)
+            return true
+        }
+        scratchpadMotion.schedule(delay) { [weak self, weak controller] in
+            guard let self, let controller,
+                  let pending = pendingRevealTransaction(for: reveal.entry.windowId), pending.id == transactionId
+            else { return }
+            // The reveal takes effect now, not when its picture started to move.
+            if controller.workspaceManager.visibleWorkspaceIds().contains(pending.workspaceId) {
+                refreshPendingRevealTransactionPlannedSeq(
+                    forWindowId: reveal.entry.windowId, transactionId: transactionId
+                )
+            }
+            writePendingRevealFrame(window, reveal: reveal, transactionId: transactionId, controller: controller)
+        }
+        return true
+    }
+
+    private func writePendingRevealFrame(
+        _ window: AXFrameApplicationTarget,
+        reveal: HiddenRevealContext,
+        transactionId: UInt64,
+        controller: WMController
+    ) {
+        controller.axManager.unsuppressFrameWrites(reveal.frameEntry)
         controller.axManager.forceApplyNextFrame(for: reveal.entry.windowId)
         controller.axManager.applyFramesParallel(
-            [.init(pid: reveal.entry.pid, window: axRef, frame: frame)],
+            [window],
             terminalObserver: { [weak self] result in
                 self?.completePendingRevealTransaction(
                     with: result,
@@ -172,7 +200,6 @@ extension LayoutRefreshController {
                 )
             }
         )
-        return true
     }
 
     private struct HiddenRevealContext {
