@@ -31,4 +31,12 @@ extension SkyLight {
             return Self.firstCapturedImage(in: images)
         }
     }
+
+    func windowPicture(windowId: UInt32) -> CGImage? {
+        guard let captureWindowList = surfaces.captureWindowList else { return nil }
+        var windowId = windowId
+        let fullBackingCaptureOptions: UInt32 = (1 << 11) | (1 << 15)
+        return captureWindowList(getMainConnectionID(), &windowId, 1, fullBackingCaptureOptions)
+            .flatMap { Self.firstCapturedImage(in: $0.takeRetainedValue()) }
+    }
 }

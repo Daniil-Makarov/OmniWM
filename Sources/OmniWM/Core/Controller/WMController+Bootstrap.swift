@@ -120,6 +120,7 @@ extension WMController {
             self?.retargetHostedChildFocus(afterMoving: token, to: workspace)
         }
         workspaceManager.onSessionStateChanged = { [weak self] surfaceScope in
+            self?.noteScratchpadRevealMayHaveChanged()
             self?.handleSessionStateChanged(surfaceScope: surfaceScope)
         }
         workspaceManager.onRuntimeInvalidation = { [weak self] workspaceId, domains, surfaceScope in

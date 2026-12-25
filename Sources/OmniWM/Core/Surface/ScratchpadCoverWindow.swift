@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import AppKit
+import QuartzCore
+
+struct ScratchpadCoverTarget: Equatable {
+    let windowId: UInt32
+    let frame: CGRect
+
+    // The members a press on the tile would put behind it: those it overlaps from below. `windowsAboveTile` runs
+    // front to back and ends with the tile. A member under another window is left out, the cover would hide that one.
+    static func targets(
+        tileId: UInt32,
+        memberIds: Set<UInt32>,
+        windowsAboveTile windows: [[String: Any]]
+    ) -> [ScratchpadCoverTarget] {
+        var others: [CGRect] = []
+        var members: [ScratchpadCoverTarget] = []
+        for window in windows {
+            guard let windowId = window[kCGWindowNumber as String] as? UInt32,
+                  let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+            else { continue }
+            if windowId == tileId {
+                return members.filter { $0.frame.intersects(frame) }.reversed()
+            }
+            guard window[kCGWindowLayer as String] as? Int == 0 else { continue }
+            if !memberIds.contains(windowId) {
+                others.append(frame)
+            } else if !others.contains(where: { $0.intersects(frame) }) {
+                members.append(ScratchpadCoverTarget(windowId: windowId, frame: frame))
+            }
+        }
+        return []
+    }
+}
+
+// A still picture of a scratchpad window, shown over it while macOS has the clicked tile in front.
+@MainActor
+final class ScratchpadCoverWindow: NSPanel {
+    private let surfaceId = "scratchpad-cover-\(UUID().uuidString)"
+    private let picture = CALayer()
+
+    init() {
+        super.init(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+        )
+        isFloatingPanel = true
+        isOpaque = false
+        backgroundColor = .clear
+        level = .floating
+        ignoresMouseEvents = true
+        hasShadow = true
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        let view = NSView(frame: .zero)
+        view.wantsLayer = true
+        picture.contentsGravity = .resize
+        view.layer?.addSublayer(picture)
+        contentView = view
+        if windowNumber > 0 {
+            SkyLight.shared.excludeFromScreencaptureWindowSelection(UInt32(windowNumber))
+        }
+        SurfaceCoordinator.shared.register(
+            window: self,
+            id: surfaceId,
+            policy: SurfacePolicy(
+                kind: .niriEdgePicture,
+                hitTestPolicy: .passthrough,
+                capturePolicy: .excluded,
+                suppressesManagedFocusRecovery: false
+            )
+        )
+    }
+
+    override var canBecomeKey: Bool {
+        false
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
+
+    func show(_ image: CGImage, frame: CGRect) {
+        setFrame(frame, display: false)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.frame = CGRect(origin: .zero, size: frame.size)
+        picture.contents = image
+        CATransaction.commit()
+        orderFrontRegardless()
+        CATransaction.flush()
+    }
+
+    func hide() {
+        guard isVisible else { return }
+        orderOut(nil)
+        picture.contents = nil
+    }
+
+    func destroy() {
+        SurfaceCoordinator.shared.unregister(id: surfaceId)
+        hide()
+        close()
+    }
+}
+
+@MainActor
+final class ScratchpadCover {
+    private var windows: [ScratchpadCoverWindow] = []
+
+    isolated deinit {
+        for window in windows {
+            window.destroy()
+        }
+    }
+
+    func show(tileId: UInt32, memberIds: Set<UInt32>) -> Bool {
+        guard ScreenCapturePermissionMonitor.shared.isGranted,
+              let above = CGWindowListCopyWindowInfo(
+                  [.optionOnScreenAboveWindow, .optionIncludingWindow], tileId
+              ) as? [[String: Any]]
+        else { return false }
+        let targets = ScratchpadCoverTarget.targets(tileId: tileId, memberIds: memberIds, windowsAboveTile: above)
+        var shown = 0
+        for target in targets {
+            guard let image = SkyLight.shared.windowPicture(windowId: target.windowId) else { continue }
+            if windows.count == shown { windows.append(ScratchpadCoverWindow()) }
+            windows[shown].show(image, frame: ScreenCoordinateSpace.toAppKit(rect: target.frame))
+            shown += 1
+        }
+        return shown > 0
+    }
+
+    func hide() {
+        for window in windows {
+            window.hide()
+        }
+    }
+}

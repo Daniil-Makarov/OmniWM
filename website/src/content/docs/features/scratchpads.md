@@ -20,7 +20,7 @@ A revealed scratchpad follows you across workspace switches and stays up until y
 
 When a slot holds several windows, the one you used last comes back on top with focus and the others stack below it in the order you last used them, both when you reveal the slot and when it follows you to another workspace.
 
-A revealed scratchpad stays above tiles until you toggle it off. macOS raises a tile when you click it or switch to its app, and OmniWM brings the scratchpad windows back over it right after. Other floating windows go behind a tile you raise, except those of the tile's own app, which OmniWM never covers when it focuses the tile.
+A revealed scratchpad stays above tiles until you toggle it off. macOS raises a tile when you click it or switch to its app, and OmniWM brings the scratchpad windows back over it right after. With the Screen Recording permission a still picture of the scratchpad window covers that moment, so a click does not make it flicker. Other floating windows go behind a tile you raise, except those of the tile's own app, which OmniWM never covers when it focuses the tile.
 
 ## Hiding when you focus another window
 

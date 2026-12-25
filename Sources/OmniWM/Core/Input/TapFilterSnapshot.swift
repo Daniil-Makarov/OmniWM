@@ -32,6 +32,7 @@ struct TapFilterSnapshot: Sendable {
     var rightResizeModifier: CGEventFlags = []
     var minGestureFingers: Int = 3
     var scriptGeometryGeneration: UInt64 = 0
+    var hasRevealedScratchpad = false
     private(set) var leftPress: LeftPress?
     var isInputSuppressed = false
     var gestureActiveOrLatched = false

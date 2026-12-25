@@ -16,6 +16,9 @@ import Foundation
 //
 // A scratchpad window of the focused tile's app is left where the app put it, and nothing happens while the mouse
 // button is held, so a click or a drag on the tile is never interrupted.
+//
+// The trip under the tile and back would show as a flicker, so a press on a tile first puts a still picture of the
+// scratchpad window over it, and the picture goes away once the window itself is back on top.
 @MainActor
 final class ScratchpadAboveTilesController {
     enum FocusSettlement: Equatable {
@@ -38,6 +41,11 @@ final class ScratchpadAboveTilesController {
     private var isPassScheduled = false
     private var plan: Plan?
     private var generation: UInt64 = 0
+    private var wantsPassAfterPlan = false
+    private var isCovering = false
+    private var coverGeneration: UInt64 = 0
+    private var pressSettlesAt: ContinuousClock.Instant?
+    private let cover = ScratchpadCover()
 
     // Looks again every few milliseconds until focus has settled on the tile, so the scratchpad window spends as
     // little time as possible under it; while the mouse button is held the pass only waits for its release.
@@ -60,6 +68,18 @@ final class ScratchpadAboveTilesController {
         }
     }
 
+    var scheduleCoverRemoval: (@escaping @MainActor () -> Void) -> Void = { removal in
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100)) {
+            MainActor.assumeIsolated { removal() }
+        }
+    }
+
+    lazy var showCover: (_ tileId: UInt32, _ memberIds: Set<UInt32>) -> Bool = { [cover] in
+        cover.show(tileId: $0, memberIds: $1)
+    }
+
+    lazy var hideCover: () -> Void = { [cover] in cover.hide() }
+    var now: () -> ContinuousClock.Instant = { ContinuousClock().now }
     var isLeftMouseButtonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
     var windowRanksFrontToBack: () -> [UInt32: Int] = { SkyLight.shared.onScreenWindowRanksFrontToBack() }
 
@@ -72,9 +92,15 @@ final class ScratchpadAboveTilesController {
     }
 
     func requestPass(settleAttempts: Int = 30, waitsForMouseRelease: Bool = false) {
-        guard plan == nil, !isPassScheduled,
-              controller?.workspaceManager.revealedScratchpadIndex() != nil
-        else { return }
+        guard controller?.workspaceManager.revealedScratchpadIndex() != nil else {
+            removeCover()
+            return
+        }
+        guard plan == nil else {
+            wantsPassAfterPlan = true
+            return
+        }
+        guard !isPassScheduled else { return }
         isPassScheduled = true
         schedulePass(waitsForMouseRelease) { [weak self] in
             guard let self else { return }
@@ -83,7 +109,48 @@ final class ScratchpadAboveTilesController {
                 requestPass(settleAttempts: settleAttempts, waitsForMouseRelease: true)
             } else if !startPlanIfNeeded(), settleAttempts > 0 {
                 requestPass(settleAttempts: settleAttempts - 1)
+            } else if plan == nil {
+                finishPass()
             }
+        }
+    }
+
+    func coverScratchpad(beforePressOn windowId: Int) {
+        guard let controller, controller.hasStartedServices,
+              let tileId = UInt32(exactly: windowId),
+              let tile = controller.workspaceManager.entry(forWindowId: windowId), tile.mode == .tiling
+        else { return }
+        let memberIds = controller.scratchpadWindowsKeptAboveTiles(excludingPID: tile.pid)
+            .compactMap { UInt32(exactly: $0.windowId) }
+        guard !memberIds.isEmpty else { return }
+        coverGeneration &+= 1
+        guard isCovering || showCover(tileId, Set(memberIds)) else { return }
+        isCovering = true
+        pressSettlesAt = now() + .milliseconds(250)
+        requestPass()
+    }
+
+    func removeCover() {
+        coverGeneration &+= 1
+        pressSettlesAt = nil
+        guard isCovering else { return }
+        isCovering = false
+        hideCover()
+    }
+
+    // An app may raise its window a moment after a quick click, so a press is watched a little longer.
+    private func finishPass() {
+        if wantsPassAfterPlan || pressSettlesAt.map({ now() < $0 }) == true {
+            wantsPassAfterPlan = false
+            requestPass()
+            return
+        }
+        pressSettlesAt = nil
+        guard isCovering else { return }
+        let generation = coverGeneration
+        scheduleCoverRemoval { [weak self] in
+            guard let self, generation == coverGeneration else { return }
+            removeCover()
         }
     }
 
@@ -143,11 +210,13 @@ final class ScratchpadAboveTilesController {
             return
         }
         self.plan = nil
+        finishPass()
     }
 
     private func abandonStalledPlan(planId: UInt64, requestId: IntentID) {
         guard let stalled = plan, stalled.id == planId, stalled.pendingRequestId == requestId else { return }
         plan = nil
+        defer { finishPass() }
         guard let controller, let tile = stalled.steps.last, stalled.pendingToken != tile,
               controller.workspaceManager.entry(for: tile) != nil
         else { return }
@@ -206,7 +275,7 @@ extension WMController {
 
     func scratchpadWindowsCoveredByTiles(excludingPID excludedPID: pid_t) -> [WindowToken] {
         let manager = workspaceManager
-        guard let index = manager.revealedScratchpadIndex() else { return [] }
+        guard manager.revealedScratchpadIndex() != nil else { return [] }
         let visibleWorkspaceIds = manager.visibleWorkspaceIds()
         var tileIds: Set<UInt32> = []
         for workspaceId in visibleWorkspaceIds {
@@ -215,14 +284,27 @@ extension WMController {
             }
         }
         guard !tileIds.isEmpty else { return [] }
-        return scratchpadEntries(in: index).filter { entry in
-            guard entry.pid != excludedPID,
-                  visibleWorkspaceIds.contains(entry.workspaceId),
-                  manager.isFloatingWindowDisplayable(entry),
-                  !manager.isAppHidden(pid: entry.pid),
-                  let windowId = UInt32(exactly: entry.windowId)
-            else { return false }
+        return scratchpadWindowsKeptAboveTiles(excludingPID: excludedPID).filter { token in
+            guard let windowId = UInt32(exactly: token.windowId) else { return false }
             return windowFocusOperations.hasOverlappingWindowsAbove(windowId, tileIds, nil) == true
+        }
+    }
+
+    func scratchpadWindowsKeptAboveTiles(excludingPID excludedPID: pid_t) -> [WindowToken] {
+        let manager = workspaceManager
+        guard let index = manager.revealedScratchpadIndex() else { return [] }
+        let visibleWorkspaceIds = manager.visibleWorkspaceIds()
+        return scratchpadEntries(in: index).filter { entry in
+            entry.pid != excludedPID
+                && visibleWorkspaceIds.contains(entry.workspaceId)
+                && manager.isFloatingWindowDisplayable(entry)
+                && !manager.isAppHidden(pid: entry.pid)
         }.map(\.token)
+    }
+
+    func noteScratchpadRevealMayHaveChanged() {
+        let isRevealed = workspaceManager.revealedScratchpadIndex() != nil
+        if !isRevealed { scratchpadAboveTiles.removeCover() }
+        mouseEventHandler.inputTapThread.updateFilterSnapshot { $0.hasRevealedScratchpad = isRevealed }
     }
 }
