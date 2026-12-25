@@ -92,6 +92,10 @@ final class FactResolver {
         inFlightActivationPids.count
     }
 
+    func isResolvingActivation(of pid: pid_t) -> Bool {
+        inFlightActivationPids.contains(pid)
+    }
+
     @discardableResult
     func resolveActivationFacts(
         pid: pid_t,

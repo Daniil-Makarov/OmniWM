@@ -101,7 +101,7 @@ final class AXEventHandler {
 
     func cleanup() {
         appSwitcherMonitor.stop()
-        userAppPick = .init()
+        userAppPick.reset()
         cancelLifecycleQueries()
         cancelFrameObservations()
         resetCreatePlacementContextState()

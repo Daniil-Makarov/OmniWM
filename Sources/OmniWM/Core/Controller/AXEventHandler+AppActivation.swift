@@ -45,10 +45,7 @@ extension AXEventHandler {
         guard prepareNativeAppSwitch(pid: pid, source: source, controller: controller) else { return false }
 
         let focusedToken = recordProvisionalAppActivation(
-            pid: pid,
-            source: source,
-            origin: origin,
-            controller: controller
+            pid: pid, source: source, origin: origin, controller: controller
         )
 
         let focusCausality = sameAppFocusCausality(
@@ -57,6 +54,7 @@ extension AXEventHandler {
             origin: origin,
             focusedToken: focusedToken
         )
+        takeFocusBackFromBusyApp(pid: pid, source: source, origin: origin)
         return controller.factResolver.resolveActivationFacts(
             pid: pid,
             source: source,
@@ -67,6 +65,37 @@ extension AXEventHandler {
             appVisibilityGeneration: controller.workspaceManager.appVisibilityGeneration(for: pid),
             focusedAdmissionRetryExecution: focusedAdmissionRetryExecution
         )
+    }
+
+    // An app that activated itself and is too busy to say which window has focus would keep the keyboard until
+    // it answers. When all its windows are on hidden workspaces, the answer cannot change the outcome.
+    private func takeFocusBackFromBusyApp(pid: pid_t, source: ActivationEventSource, origin: ActivationCallOrigin) {
+        guard source != .focusedWindowChanged, origin == .external || origin == .appTerminationProbe else { return }
+        userAppPick.busyAppTask?.cancel()
+        userAppPick.busyAppTask = nil
+        guard hasOnlyUnpickedHiddenWindows(pid: pid) else { return }
+        userAppPick.busyAppTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: UserAppPick.busyAppGrace)
+            guard let self, !Task.isCancelled, let controller, controller.hasStartedServices,
+                  controller.factResolver.isResolvingActivation(of: pid),
+                  latestNativeActivationPID == pid,
+                  frontmostApplicationPIDProvider() == pid,
+                  controller.intentLedger.activeManagedRequest == nil,
+                  hasOnlyUnpickedHiddenWindows(pid: pid)
+            else { return }
+            restoreFocusAfterSuppressedActivation()
+        }
+    }
+
+    private func hasOnlyUnpickedHiddenWindows(pid: pid_t) -> Bool {
+        guard let controller else { return false }
+        let entries = controller.workspaceManager.entries(forPid: pid)
+        let visibleWorkspaceIds = controller.workspaceManager.visibleWorkspaceIds()
+        return !entries.isEmpty && entries.allSatisfy {
+            suppressesActivationOutsideVisibleWorkspaces(
+                isWorkspaceActive: visibleWorkspaceIds.contains($0.workspaceId), token: $0.token
+            )
+        }
     }
 
     private func prepareNativeAppSwitch(pid: pid_t, source: ActivationEventSource, controller: WMController) -> Bool {

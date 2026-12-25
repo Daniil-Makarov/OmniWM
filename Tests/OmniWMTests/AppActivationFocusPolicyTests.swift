@@ -96,6 +96,38 @@ final class AppActivationFocusPolicyTests: XCTestCase {
         XCTAssertNil(fixture.controller.axEventHandler.userAppPick.activatedPID)
     }
 
+    func testBusyAppThatActivatesItselfLosesFocusBeforeItAnswers() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+
+        let answer = fixture.beginBusyBackgroundAppActivation()
+        await fixture.controller.axEventHandler.userAppPick.busyAppTask?.value
+
+        XCTAssertTrue(fixture.controller.factResolver.isResolvingActivation(of: fixture.backgroundToken.pid))
+        fixture.assertStayedOnVisibleWorkspace()
+        answer.finish()
+        await fixture.controller.factResolver.deferredFactTask?.value
+        await fixture.settle()
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.visibleWorkspaceId)
+    }
+
+    func testBusyAppPickedByTheUserKeepsFocusUntilItAnswers() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+        fixture.controller.axEventHandler.noteUserAppPick()
+
+        let answer = fixture.beginBusyBackgroundAppActivation()
+
+        XCTAssertNil(fixture.controller.axEventHandler.userAppPick.busyAppTask)
+        XCTAssertTrue(fixture.focusRequests.values.isEmpty)
+        answer.finish()
+        await fixture.controller.factResolver.deferredFactTask?.value
+        await fixture.settle()
+        fixture.assertSwitchedToBackgroundWorkspace()
+    }
+
     func testAppSwitcherGestureRecognizesOnlyACompletedCommandTab() {
         var gesture = AppSwitcherGesture()
         func press(_ keyCode: Int, _ flags: CGEventFlags) -> Bool {
@@ -218,6 +250,25 @@ private struct Fixture {
         await settle()
     }
 
+    func beginBusyBackgroundAppActivation() -> AsyncStream<Void>.Continuation {
+        let (answers, answer) = AsyncStream.makeStream(of: Void.self)
+        let axRef = WindowAdmissionTestSupport.axRef(for: backgroundToken)
+        controller.factResolver.deferredFactProvider = { _ in
+            for await _ in answers {}
+            return FocusedWindowFact(axRef: axRef, isFullscreen: false, isSystemModalSurface: false)
+        }
+        startServices()
+        controller.axEventHandler.handleAppActivation(pid: backgroundToken.pid)
+        return answer
+    }
+
+    private func startServices() {
+        let backgroundPID = backgroundToken.pid
+        controller.axEventHandler.frontmostApplicationPIDProvider = { backgroundPID }
+        controller.eventIntake.open(sink: controller.eventInterpreter)
+        controller.hasStartedServices = true
+    }
+
     func beginBackgroundAppActivation(
         source: ActivationEventSource = .workspaceDidActivateApplication,
         origin: ActivationCallOrigin = .external
@@ -231,9 +282,7 @@ private struct Fixture {
                 isSystemModalSurface: false
             )
         }
-        controller.axEventHandler.frontmostApplicationPIDProvider = { backgroundToken.pid }
-        controller.eventIntake.open(sink: controller.eventInterpreter)
-        controller.hasStartedServices = true
+        startServices()
         controller.axEventHandler.handleAppActivation(pid: backgroundToken.pid, source: source, origin: origin)
     }
 
