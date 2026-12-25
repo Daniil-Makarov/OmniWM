@@ -66,6 +66,7 @@ extension AXEventHandler {
             confirmedRequest: &confirmedManagedRequest
         ) else { return }
 
+        userAppPick.activatedPID = nil
         applyManagedActivationOrdering(observation, controller: controller)
         let preferredMouseFrame = activateManagedLayoutTarget(observation, controller: controller)
         finishManagedActivation(

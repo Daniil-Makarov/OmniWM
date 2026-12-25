@@ -33,6 +33,8 @@ extension AXEventHandler {
 
     func setup() {
         CGSEventObserver.shared.start()
+        appSwitcherMonitor.onAppPicked = { [weak self] in self?.noteUserAppPick() }
+        appSwitcherMonitor.start()
     }
 
     func requestTargetedFullRescan(for appPIDs: Set<pid_t>) {

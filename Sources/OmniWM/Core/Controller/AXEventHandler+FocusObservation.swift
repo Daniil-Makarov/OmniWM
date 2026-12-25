@@ -3,6 +3,20 @@
 
 import Foundation
 
+// An app the user asked for outside OmniWM: with a click in the Dock or a Cmd+Tab.
+struct UserAppPick {
+    static let duration: TimeInterval = 1.5
+
+    var expiresAt: Date?
+    // A busy app can take seconds to report its focused window, so the pick outlives `expiresAt` for the app
+    // that activated in time.
+    var activatedPID: pid_t?
+
+    var isRecent: Bool {
+        expiresAt.map { $0 > Date() } ?? false
+    }
+}
+
 extension AXEventHandler {
     func probeFocusedWindowAfterFronting(
         expectedToken: WindowToken,
@@ -37,6 +51,7 @@ extension AXEventHandler {
         }
         if origin == .external, source != .focusedWindowChanged {
             latestNativeActivationPID = pid
+            userAppPick.activatedPID = userAppPick.isRecent ? pid : nil
         }
         return !suppressBackgroundFocusObservationIfNeeded(
             pid: pid,
@@ -168,16 +183,20 @@ extension AXEventHandler {
 
 extension AXEventHandler {
     func noteUnmanagedPointerClick() {
-        let now = Date()
-        recentUnmanagedPointerClickExpiresAt = now.addingTimeInterval(Self.mouseFocusIntentDuration)
-        userActivationClickExpiresAt = now.addingTimeInterval(Self.userActivationClickDuration)
+        recentUnmanagedPointerClickExpiresAt = Date().addingTimeInterval(Self.mouseFocusIntentDuration)
+        noteUserAppPick()
     }
 
-    // A click outside managed windows (the Dock, a notification banner, the menu bar) shortly before an app
-    // activates means the user asked for that app, so its window brings its workspace along.
-    var hasRecentUserActivationClick: Bool {
-        guard let expiresAt = userActivationClickExpiresAt else { return false }
-        return expiresAt > Date()
+    // A click outside managed windows (the Dock, a notification banner, the menu bar) or a Cmd+Tab shortly
+    // before an app activates means the user asked for that app, so its window brings its workspace along.
+    func noteUserAppPick() {
+        userAppPick.expiresAt = Date().addingTimeInterval(UserAppPick.duration)
+    }
+
+    func isUserPicked(_ token: WindowToken) -> Bool {
+        if userAppPick.isRecent { return true }
+        guard let pid = userAppPick.activatedPID else { return false }
+        return managedWindowTokenUsingCachedIdentity(token, matchesObservedPid: pid)
     }
 
     func suppressesMouseWarp(for token: WindowToken) -> Bool {

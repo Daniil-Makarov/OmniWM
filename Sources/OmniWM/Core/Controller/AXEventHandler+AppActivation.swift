@@ -239,18 +239,12 @@ extension AXEventHandler {
         }
     }
 
-    // Native activation of a window on a hidden workspace stays on the current workspace unless
-    // `focus.followsAppActivation` is on. A floating window always brings its workspace along: Cmd+Tab or
-    // the Dock picking it means the user wants that window, and it has no column to scroll to. Any window does
-    // when the user has just clicked outside managed windows, as a click on the app in the Dock.
-    func suppressesActivationOutsideVisibleWorkspaces(
-        origin: ActivationCallOrigin,
-        isWorkspaceActive: Bool,
-        token: WindowToken
-    ) -> Bool {
-        guard !isWorkspaceActive, origin == .external, let controller else { return false }
-        guard !controller.settings.focus.followsAppActivation, !hasRecentUserActivationClick else { return false }
-        return controller.workspaceManager.entry(for: token)?.mode != .floating
+    // With `focus.followsAppActivation` off, a window on a hidden workspace never brings its workspace along on
+    // its own, however the activation was observed (directly, or later by a retry or a probe) and whether the
+    // window is tiled or floating. Only the user picking the app does: a click in the Dock or a Cmd+Tab.
+    func suppressesActivationOutsideVisibleWorkspaces(isWorkspaceActive: Bool, token: WindowToken) -> Bool {
+        guard !isWorkspaceActive, let controller else { return false }
+        return !controller.settings.focus.followsAppActivation && !isUserPicked(token)
     }
 
     func restoreFocusAfterSuppressedActivation() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Carbon
 import Foundation
 @testable import OmniWM
 import XCTest
@@ -30,15 +31,94 @@ final class AppActivationFocusPolicyTests: XCTestCase {
         XCTAssertEqual(Set(fixture.focusRequests.values), [fixture.visibleToken])
     }
 
-    func testExternalActivationOfFloatingWindowSwitchesWorkspaceWhenNotFollowing() async throws {
+    func testExternalActivationOfFloatingWindowKeepsWorkspaceWhenNotFollowing() async throws {
         let fixture = try await Fixture(backgroundMode: .floating)
         defer { fixture.stop() }
         fixture.controller.settings.focus.followsAppActivation = false
 
         await fixture.activateBackgroundApp()
 
-        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.backgroundWorkspaceId)
-        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.backgroundToken)
+        fixture.assertStayedOnVisibleWorkspace()
+    }
+
+    func testFloatingWindowPickedByTheUserSwitchesWorkspaceWhenNotFollowing() async throws {
+        let fixture = try await Fixture(backgroundMode: .floating)
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+        fixture.controller.axEventHandler.noteUserAppPick()
+
+        await fixture.activateBackgroundApp()
+
+        fixture.assertSwitchedToBackgroundWorkspace()
+    }
+
+    func testActivationObservedLaterKeepsWorkspaceWhenNotFollowing() async throws {
+        for origin in [ActivationCallOrigin.appTerminationProbe, .retry, .probe] {
+            let fixture = try await Fixture()
+            defer { fixture.stop() }
+            fixture.controller.settings.focus.followsAppActivation = false
+
+            await fixture.activateBackgroundApp(source: .focusedWindowChanged, origin: origin)
+
+            fixture.assertStayedOnVisibleWorkspace("\(origin)")
+        }
+    }
+
+    func testSelfActivationWhileAFloatingWindowIsFocusedKeepsWorkspaceWhenNotFollowing() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+        let floatingToken = fixture.focusFloatingWindowOnVisibleWorkspace()
+        fixture.controller.axEventHandler.applicationIsTerminatedProvider = { _ in false }
+
+        await fixture.activateBackgroundApp()
+        let verifying = try XCTUnwrap(fixture.controller.intentLedger.openAppTerminationFocusRecovery())
+        fixture.controller.deadlineWheel.cancel(intentId: verifying.intent.id)
+        fixture.controller.axEventHandler.handleIntentExpired(verifying.intent.id)
+        await fixture.settle()
+
+        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.visibleWorkspaceId)
+        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, floatingToken)
+        XCTAssertEqual(Set(fixture.focusRequests.values), [floatingToken])
+    }
+
+    func testPickedAppThatAnswersLateStillSwitchesWorkspace() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.stop() }
+        fixture.controller.settings.focus.followsAppActivation = false
+        fixture.controller.axEventHandler.noteUserAppPick()
+
+        fixture.beginBackgroundAppActivation()
+        fixture.controller.axEventHandler.userAppPick.expiresAt = .distantPast
+        await fixture.settle()
+
+        fixture.assertSwitchedToBackgroundWorkspace()
+        XCTAssertNil(fixture.controller.axEventHandler.userAppPick.activatedPID)
+    }
+
+    func testAppSwitcherGestureRecognizesOnlyACompletedCommandTab() {
+        var gesture = AppSwitcherGesture()
+        func press(_ keyCode: Int, _ flags: CGEventFlags) -> Bool {
+            gesture.handle(type: .keyDown, keyCode: keyCode, flags: flags)
+        }
+        func flagsChanged(_ flags: CGEventFlags) -> Bool {
+            gesture.handle(type: .flagsChanged, keyCode: kVK_Command, flags: flags)
+        }
+
+        XCTAssertFalse(press(kVK_Tab, .maskCommand))
+        XCTAssertFalse(flagsChanged([.maskCommand, .maskShift]))
+        XCTAssertTrue(flagsChanged([]))
+        XCTAssertFalse(flagsChanged([]))
+
+        XCTAssertFalse(press(kVK_ANSI_C, .maskCommand))
+        XCTAssertFalse(flagsChanged([]))
+
+        XCTAssertFalse(press(kVK_Tab, [.maskCommand, .maskControl]))
+        XCTAssertFalse(flagsChanged([]))
+
+        XCTAssertFalse(press(kVK_Tab, .maskCommand))
+        XCTAssertFalse(press(kVK_Escape, .maskCommand))
+        XCTAssertFalse(flagsChanged([]))
     }
 
     func testExternalActivationRightAfterAClickOutsideManagedWindowsSwitchesWorkspace() async throws {
@@ -116,7 +196,32 @@ private struct Fixture {
         XCTAssertEqual(controller.activeWorkspace()?.id, visibleWorkspaceId)
     }
 
-    func activateBackgroundApp() async {
+    func focusFloatingWindowOnVisibleWorkspace() -> WindowToken {
+        let manager = controller.workspaceManager
+        let token = WindowToken(pid: 520_121, windowId: 520_122)
+        _ = manager.addWindow(
+            WindowAdmissionTestSupport.axRef(for: token),
+            pid: token.pid,
+            windowId: token.windowId,
+            to: visibleWorkspaceId,
+            mode: .floating
+        )
+        XCTAssertTrue(manager.confirmManagedFocus(token, in: visibleWorkspaceId, activateWorkspaceOnMonitor: false))
+        return token
+    }
+
+    func activateBackgroundApp(
+        source: ActivationEventSource = .workspaceDidActivateApplication,
+        origin: ActivationCallOrigin = .external
+    ) async {
+        beginBackgroundAppActivation(source: source, origin: origin)
+        await settle()
+    }
+
+    func beginBackgroundAppActivation(
+        source: ActivationEventSource = .workspaceDidActivateApplication,
+        origin: ActivationCallOrigin = .external
+    ) {
         let backgroundToken = backgroundToken
         controller.factResolver.factProvider = { pid in
             guard pid == backgroundToken.pid else { return nil }
@@ -129,10 +234,28 @@ private struct Fixture {
         controller.axEventHandler.frontmostApplicationPIDProvider = { backgroundToken.pid }
         controller.eventIntake.open(sink: controller.eventInterpreter)
         controller.hasStartedServices = true
-        controller.axEventHandler.handleAppActivation(pid: backgroundToken.pid)
+        controller.axEventHandler.handleAppActivation(pid: backgroundToken.pid, source: source, origin: origin)
+    }
+
+    func settle() async {
         controller.eventIntake.drainNow()
         controller.eventIntake.drainNow()
         await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
+    }
+
+    func assertStayedOnVisibleWorkspace(_ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(controller.activeWorkspace()?.id, visibleWorkspaceId, message, file: file, line: line)
+        XCTAssertEqual(
+            controller.workspaceManager.selectedManagedToken, visibleToken, message, file: file, line: line
+        )
+        XCTAssertEqual(Set(focusRequests.values), [visibleToken], message, file: file, line: line)
+    }
+
+    func assertSwitchedToBackgroundWorkspace(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(controller.activeWorkspace()?.id, backgroundWorkspaceId, file: file, line: line)
+        XCTAssertEqual(
+            controller.workspaceManager.selectedManagedToken, backgroundToken, file: file, line: line
+        )
     }
 
     func stop() {

@@ -299,7 +299,7 @@ extension AXEventHandler {
             break
         case let .conflictsWithPendingRequest(request):
             if !suppressesActivationOutsideVisibleWorkspaces(
-                origin: origin, isWorkspaceActive: isWorkspaceActive, token: token
+                isWorkspaceActive: isWorkspaceActive, token: token
             ),
                 shouldHonorObservedFocusOverPendingRequest(
                     observedToken: token,
@@ -322,7 +322,7 @@ extension AXEventHandler {
             return false
         case .unrelatedNoRequest:
             if suppressesActivationOutsideVisibleWorkspaces(
-                origin: origin, isWorkspaceActive: isWorkspaceActive, token: token
+                isWorkspaceActive: isWorkspaceActive, token: token
             ) {
                 restoreFocusAfterSuppressedActivation()
                 return false

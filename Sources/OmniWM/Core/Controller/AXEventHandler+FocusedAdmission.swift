@@ -308,7 +308,6 @@ extension AXEventHandler {
         activation: PendingFocusedManagedActivation
     ) {
         if !suppressesActivationOutsideVisibleWorkspaces(
-            origin: activation.origin,
             isWorkspaceActive: isWorkspaceActive,
             token: entry.token
         ),
@@ -357,7 +356,6 @@ extension AXEventHandler {
             return false
         }
         if suppressesActivationOutsideVisibleWorkspaces(
-            origin: activation.origin,
             isWorkspaceActive: isWorkspaceActive,
             token: entry.token
         ) {
