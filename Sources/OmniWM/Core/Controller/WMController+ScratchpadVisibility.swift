@@ -185,7 +185,29 @@ extension WMController {
                     && !isManagedWindowSuspendedForNativeFullscreen(token)
             }
         }
-        return canComeForward
+        return canComeForward && scratchpadIsBehindAnotherWindow(members)
+    }
+
+    // A slot in plain view is hidden by its shortcut even without the focus. Only one that something overlaps
+    // comes forward first.
+    private func scratchpadIsBehindAnotherWindow(_ members: [WindowState]) -> Bool {
+        let memberTokens = Set(members.map(\.token))
+        var others: Set<UInt32> = []
+        for workspaceId in workspaceManager.visibleWorkspaceIds() {
+            for mode in [TrackedWindowMode.tiling, .floating] {
+                workspaceManager.windowQueries.forEachWindow(in: workspaceId, mode: mode) { entry in
+                    if !memberTokens.contains(entry.token), let windowId = UInt32(exactly: entry.windowId) {
+                        others.insert(windowId)
+                    }
+                }
+            }
+        }
+        return members.contains { member in
+            guard workspaceManager.hiddenState(for: member.token) == nil,
+                  let windowId = UInt32(exactly: member.windowId)
+            else { return false }
+            return windowFocusOperations.hasOverlappingWindowsAbove(windowId, others, nil) != false
+        }
     }
 
     func revealScratchpadMembers(

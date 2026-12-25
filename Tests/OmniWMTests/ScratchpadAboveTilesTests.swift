@@ -159,6 +159,18 @@ final class ScratchpadAboveTilesTests: XCTestCase {
         XCTAssertEqual(fixture.recorder.operations.last, .focus(tile))
     }
 
+    func testTheShortcutHidesASlotInPlainViewAndBringsForwardACoveredOne() throws {
+        let fixture = try makeFixture()
+        let tile = addWindow(pid: 830_091, windowId: 830_191, fixture: fixture)
+        let float = addWindow(pid: 830_092, windowId: 830_192, fixture: fixture, mode: .floating)
+        focusTile(tile, fixture: fixture)
+        let members = fixture.controller.scratchpadEntries(in: 1)
+
+        XCTAssertFalse(fixture.controller.scratchpadToggleBringsForward(members))
+        fixture.recorder.coveredWindowIds = [UInt32(float.windowId)]
+        XCTAssertTrue(fixture.controller.scratchpadToggleBringsForward(members))
+    }
+
     private func makeFixture() throws -> Fixture {
         let recorder = Recorder()
         let controller = WindowAdmissionTestSupport.controller(
