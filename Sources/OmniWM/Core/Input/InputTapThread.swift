@@ -350,9 +350,9 @@ extension InputTapThread {
     }
 
     // The press reaches the app only after the cover is up. A busy main thread delays it by a few frames at most.
-    private nonisolated func coverScratchpad(beforePressOn windowId: Int) {
+    private nonisolated func coverScratchpad(beforePressAt quartzPoint: CGPoint) {
         let cover: @MainActor @Sendable () -> Void = {
-            MouseEventHandler._instance?.controller?.scratchpadAboveTiles.coverScratchpad(beforePressOn: windowId)
+            MouseEventHandler._instance?.controller?.scratchpadAboveTiles.coverScratchpad(beforePressAt: quartzPoint)
         }
         if Thread.isMainThread { return MainActor.assumeIsolated(cover) }
         let done = DispatchSemaphore(value: 0)
@@ -424,9 +424,7 @@ extension InputTapThread {
     ) -> CGEvent? {
         let flags = event.flags
         let clickCount = event.getIntegerValueField(.mouseEventClickState)
-        if snap.hasRevealedScratchpad, let windowId = MouseEventHandler.eventWindowIdUnderPointer(event) {
-            coverScratchpad(beforePressOn: windowId)
-        }
+        if snap.hasRevealedScratchpad { coverScratchpad(beforePressAt: event.location) }
         if let press = snap.leftPress {
             if !press.move.isEmpty, MouseEventHandler.modifierFlagsMatch(flags, required: press.move),
                captureModifierMove(

@@ -8,12 +8,23 @@ struct ScratchpadCoverTarget: Equatable {
     let windowId: UInt32
     let frame: CGRect
 
-    // The members a press on the tile would put behind it: those it overlaps from below. `windowsAboveTile` runs
-    // front to back and ends with the tile. A member under another window is left out, the cover would hide that one.
+    // Press events often arrive without the window under the pointer, so it is looked up in the window list.
+    static func windowId(at quartzPoint: CGPoint, inFrontToBack windows: [[String: Any]]) -> UInt32? {
+        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            guard let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary), frame.contains(quartzPoint)
+            else { continue }
+            return window[kCGWindowNumber as String] as? UInt32
+        }
+        return nil
+    }
+
+    // The members a press on the tile would put behind it: those it overlaps from below. A member under another
+    // window is left out, the cover would hide that one.
     static func targets(
         tileId: UInt32,
         memberIds: Set<UInt32>,
-        windowsAboveTile windows: [[String: Any]]
+        inFrontToBack windows: [[String: Any]]
     ) -> [ScratchpadCoverTarget] {
         var others: [CGRect] = []
         var members: [ScratchpadCoverTarget] = []
@@ -118,13 +129,8 @@ final class ScratchpadCover {
         }
     }
 
-    func show(tileId: UInt32, memberIds: Set<UInt32>) -> Bool {
-        guard ScreenCapturePermissionMonitor.shared.isGranted,
-              let above = CGWindowListCopyWindowInfo(
-                  [.optionOnScreenAboveWindow, .optionIncludingWindow], tileId
-              ) as? [[String: Any]]
-        else { return false }
-        let targets = ScratchpadCoverTarget.targets(tileId: tileId, memberIds: memberIds, windowsAboveTile: above)
+    func show(_ targets: [ScratchpadCoverTarget]) -> Bool {
+        guard ScreenCapturePermissionMonitor.shared.isGranted else { return false }
         var shown = 0
         for target in targets {
             guard let image = SkyLight.shared.windowPicture(windowId: target.windowId) else { continue }

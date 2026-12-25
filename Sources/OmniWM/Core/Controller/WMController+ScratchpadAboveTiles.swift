@@ -74,10 +74,12 @@ final class ScratchpadAboveTilesController {
         }
     }
 
-    lazy var showCover: (_ tileId: UInt32, _ memberIds: Set<UInt32>) -> Bool = { [cover] in
-        cover.show(tileId: $0, memberIds: $1)
+    var onScreenWindowsFrontToBack: () -> [[String: Any]] = {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
     }
 
+    lazy var showCover: ([ScratchpadCoverTarget]) -> Bool = { [cover] in cover.show($0) }
     lazy var hideCover: () -> Void = { [cover] in cover.hide() }
     var now: () -> ContinuousClock.Instant = { ContinuousClock().now }
     var isLeftMouseButtonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
@@ -115,16 +117,26 @@ final class ScratchpadAboveTilesController {
         }
     }
 
-    func coverScratchpad(beforePressOn windowId: Int) {
+    func coverScratchpad(beforePressAt quartzPoint: CGPoint) {
         guard let controller, controller.hasStartedServices,
-              let tileId = UInt32(exactly: windowId),
-              let tile = controller.workspaceManager.entry(forWindowId: windowId), tile.mode == .tiling
+              controller.workspaceManager.revealedScratchpadIndex() != nil
+        else { return }
+        let windows = onScreenWindowsFrontToBack()
+        guard let tileId = ScratchpadCoverTarget.windowId(at: quartzPoint, inFrontToBack: windows),
+              let tile = controller.workspaceManager.entry(forWindowId: Int(tileId)), tile.mode == .tiling
         else { return }
         let memberIds = controller.scratchpadWindowsKeptAboveTiles(excludingPID: tile.pid)
             .compactMap { UInt32(exactly: $0.windowId) }
         guard !memberIds.isEmpty else { return }
         coverGeneration &+= 1
-        guard isCovering || showCover(tileId, Set(memberIds)) else { return }
+        if !isCovering {
+            let targets = ScratchpadCoverTarget.targets(
+                tileId: tileId, memberIds: Set(memberIds), inFrontToBack: windows
+            )
+            let isShown = !targets.isEmpty && showCover(targets)
+            MouseTrace.record("scratchpad cover tile=\(tileId) windows=\(targets.map(\.windowId)) shown=\(isShown)")
+            guard isShown else { return }
+        }
         isCovering = true
         pressSettlesAt = now() + .milliseconds(250)
         requestPass()

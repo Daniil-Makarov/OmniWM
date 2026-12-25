@@ -21,7 +21,8 @@ final class ScratchpadAboveTilesTests: XCTestCase {
         var pendingContinuations: [@MainActor () -> Void] = []
         var pendingTimeouts: [@MainActor () -> Void] = []
         var pendingCoverRemovals: [@MainActor () -> Void] = []
-        var covers: [(UInt32, Set<UInt32>)] = []
+        var onScreenWindows: [[String: Any]] = []
+        var covers: [[UInt32]] = []
         var hiddenCovers = 0
         var now = ContinuousClock().now
     }
@@ -170,10 +171,14 @@ final class ScratchpadAboveTilesTests: XCTestCase {
         let float = addWindow(pid: 830_072, windowId: 830_172, fixture: fixture, mode: .floating)
         focusTile(tile, fixture: fixture)
 
-        restack.coverScratchpad(beforePressOn: tile.windowId)
+        fixture.recorder.onScreenWindows = [
+            onScreenWindow(float.windowId, CGRect(x: 100, y: 100, width: 200, height: 300)),
+            onScreenWindow(tile.windowId, CGRect(x: 0, y: 0, width: 1000, height: 1000))
+        ]
 
-        XCTAssertEqual(fixture.recorder.covers.map(\.0), [UInt32(tile.windowId)])
-        XCTAssertEqual(fixture.recorder.covers.map(\.1), [[UInt32(float.windowId)]])
+        restack.coverScratchpad(beforePressAt: CGPoint(x: 800, y: 500))
+
+        XCTAssertEqual(fixture.recorder.covers, [[UInt32(float.windowId)]])
 
         runAll(\.pendingPasses, fixture)
         XCTAssertTrue(fixture.recorder.pendingCoverRemovals.isEmpty, "the app may still raise the tile")
@@ -202,43 +207,52 @@ final class ScratchpadAboveTilesTests: XCTestCase {
         let sameAppTile = addWindow(pid: 830_082, windowId: 830_182, fixture: fixture)
         let float = addWindow(pid: sameAppTile.pid, windowId: 830_183, fixture: fixture, mode: .floating)
 
-        restack.coverScratchpad(beforePressOn: float.windowId)
-        restack.coverScratchpad(beforePressOn: sameAppTile.windowId)
-        restack.coverScratchpad(beforePressOn: 830_199)
+        let onTile = CGPoint(x: 800, y: 500)
+        fixture.recorder.onScreenWindows = [
+            onScreenWindow(9, CGRect(x: 0, y: 0, width: 3000, height: 1000), layer: 25),
+            onScreenWindow(float.windowId, CGRect(x: 900, y: 100, width: 200, height: 300)),
+            onScreenWindow(tile.windowId, CGRect(x: 0, y: 0, width: 1000, height: 1000)),
+            onScreenWindow(sameAppTile.windowId, CGRect(x: 1000, y: 0, width: 1000, height: 1000))
+        ]
+
+        restack.coverScratchpad(beforePressAt: CGPoint(x: 950, y: 200))
+        restack.coverScratchpad(beforePressAt: CGPoint(x: 1500, y: 500))
+        restack.coverScratchpad(beforePressAt: CGPoint(x: 2500, y: 500))
         XCTAssertTrue(fixture.recorder.covers.isEmpty)
 
-        restack.coverScratchpad(beforePressOn: tile.windowId)
+        restack.coverScratchpad(beforePressAt: onTile)
         XCTAssertEqual(fixture.recorder.covers.count, 1)
 
         fixture.controller.workspaceManager.setRevealedScratchpad(nil)
         XCTAssertEqual(fixture.recorder.hiddenCovers, 1, "hiding the slot takes the picture away at once")
-        restack.coverScratchpad(beforePressOn: tile.windowId)
+        restack.coverScratchpad(beforePressAt: onTile)
         XCTAssertEqual(fixture.recorder.covers.count, 1)
     }
 
     func testCoverTargetsAreTheMembersOverTheTileWithNothingElseOnTop() {
-        func window(_ id: UInt32, _ frame: CGRect, layer: Int = 0) -> [String: Any] {
-            [
-                kCGWindowNumber as String: id,
-                kCGWindowLayer as String: layer,
-                kCGWindowBounds as String: frame.dictionaryRepresentation as NSDictionary
-            ]
-        }
         let tile = CGRect(x: 0, y: 0, width: 1000, height: 1000)
         let member = CGRect(x: 100, y: 100, width: 200, height: 300)
         let hidden = CGRect(x: 600, y: 600, width: 200, height: 200)
         let targets = ScratchpadCoverTarget.targets(
             tileId: 1,
             memberIds: [2, 3, 4],
-            windowsAboveTile: [
-                window(9, tile, layer: 25), window(8, hidden), window(3, hidden),
-                window(2, member), window(4, tile.offsetBy(dx: 2000, dy: 0)), window(1, tile)
+            inFrontToBack: [
+                onScreenWindow(9, tile, layer: 25), onScreenWindow(8, hidden), onScreenWindow(3, hidden),
+                onScreenWindow(2, member), onScreenWindow(4, tile.offsetBy(dx: 2000, dy: 0)), onScreenWindow(1, tile)
             ]
         )
         XCTAssertEqual(targets, [ScratchpadCoverTarget(windowId: 2, frame: member)])
         XCTAssertEqual(
-            ScratchpadCoverTarget.targets(tileId: 1, memberIds: [2], windowsAboveTile: [window(1, tile)]), []
+            ScratchpadCoverTarget.targets(tileId: 1, memberIds: [2], inFrontToBack: [onScreenWindow(1, tile)]), []
         )
+    }
+
+    private func onScreenWindow(_ id: Int, _ frame: CGRect, layer: Int = 0) -> [String: Any] {
+        [
+            kCGWindowNumber as String: UInt32(id),
+            kCGWindowLayer as String: layer,
+            kCGWindowBounds as String: frame.dictionaryRepresentation as NSDictionary
+        ]
     }
 
     func testTheShortcutHidesASlotInPlainViewAndBringsForwardACoveredOne() throws {
@@ -281,8 +295,9 @@ final class ScratchpadAboveTilesTests: XCTestCase {
         restack.scheduleContinuation = { recorder.pendingContinuations.append($0) }
         restack.scheduleStepTimeout = { recorder.pendingTimeouts.append($0) }
         restack.scheduleCoverRemoval = { recorder.pendingCoverRemovals.append($0) }
-        restack.showCover = { tileId, memberIds in
-            recorder.covers.append((tileId, memberIds))
+        restack.onScreenWindowsFrontToBack = { recorder.onScreenWindows }
+        restack.showCover = { targets in
+            recorder.covers.append(targets.map(\.windowId))
             return true
         }
         restack.hideCover = { recorder.hiddenCovers += 1 }
