@@ -1180,6 +1180,27 @@ final class CommandPaletteFocusTests: XCTestCase {
         XCTAssertFalse(reopened === updated)
     }
 
+    func testEditedStyleFilesReachThePreparedPaletteThroughTheRunningHost() throws {
+        let fixture = CommandPaletteFocusFixture()
+        defer { fixture.cleanup() }
+        let manager = fixture.controller.workspaceBarManager
+        let palette = fixture.controller.commandPaletteController
+        manager.setup(controller: fixture.controller, settings: fixture.controller.settings)
+        manager.startShellHostIfNeeded(settings: fixture.controller.settings)
+        defer { manager.stopShellHost() }
+        let host = try XCTUnwrap(manager.shellHost)
+        let original = try XCTUnwrap(palette.presentation.shell)
+        let widget = try XCTUnwrap(host.config.widget(ShellWidgetHost.commandPaletteWidget))
+        let text = try String(contentsOf: widget, encoding: .utf8)
+        try (text + "\n").write(to: widget, atomically: true, encoding: .utf8)
+
+        try XCTUnwrap(host.onSourceFilesChanged)()
+
+        let updated = try XCTUnwrap(palette.presentation.shell)
+        XCTAssertFalse(updated === original)
+        XCTAssertEqual(updated.fingerprint, manager.commandPaletteFingerprint())
+    }
+
     func testShellPaletteUsesTheSelectedStyleWithTheBarOff() throws {
         let fixture = CommandPaletteFocusFixture()
         defer { fixture.cleanup() }

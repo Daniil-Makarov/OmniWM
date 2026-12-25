@@ -155,6 +155,7 @@ extension WorkspaceBarManager {
         host.onSourceFilesChanged = { [weak self, weak settings] in
             guard let settings else { return }
             self?.refreshShellPermissionStyleReceipts(settings.shellPermissions)
+            self?.controller?.commandPaletteController.prewarmShell(from: self)
         }
         host.onBadgesDemandChange = { [weak self] in self?.setShellBadgeDemand($0) }
         configureStatusItemBridge(for: host)
